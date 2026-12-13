@@ -35,6 +35,14 @@ func _ready() -> void:
 	GameState.game_won.connect(_on_won)
 	GameState.game_lost.connect(_on_lost)
 	GameState.card_changed.connect(_on_card_changed)
+	if "--skipintro" in OS.get_cmdline_user_args() and not GameState.flags.get("intro_done", false):
+		GameState.flags["intro_done"] = true
+		GameState.add_card("major_00")   # what the intro would have given you
+	if not GameState.saving_enabled:
+		var tag := UiKit.label("TEST RUN - not saving", 13, UiKit.BAD)
+		UiKit.anchor(tag, 1.0, 1.0, Vector2(-10, -6), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ui_root.add_child(tag)
 	var shots := _cmd_arg("shots")
 	if shots != "":
 		_run_screenshot_test(shots)

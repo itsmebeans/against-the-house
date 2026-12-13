@@ -57,6 +57,15 @@ The pixelated look comes from rendering 3D at 1/3 resolution (`stretch_shrink` o
 3. Add it to the `match` in `World.rebuild_stations()`.
 4. Card effects: add rows to **Card Modifiers** (L1–L4 per copies owned) and set `active` to TRUE.
 
+### Test runs (no save)
+
+Launch options, after `--`:
+- `--nosave`: starts a fresh game and never reads or writes the save. "TEST RUN - not saving" shows bottom-right. The debug panel's wipe button leaves the real save alone.
+- `--skipintro`: skips the intro and gives you The Fool straight away.
+
+Pressing Play (F5) in the editor uses both, through Project Settings > Editor > Run > Main Run Args (`-- --nosave --skipintro`).
+To test real saving from the editor, clear that field. Exported builds never get these options.
+
 ### Screenshot test
 
 `godot --path . -- --shots=<folder> [--intro=1] [--rolls=N]` plays through the main views on a throwaway save and writes PNGs.

@@ -25,7 +25,11 @@ var _autosave_timer := 0.0
 
 
 func _ready() -> void:
-	if not load_game():
+	# Test run: start fresh every launch and never touch the save file.
+	if "--nosave" in OS.get_cmdline_user_args():
+		saving_enabled = false
+		new_game()
+	elif not load_game():
 		new_game()
 
 
@@ -109,7 +113,7 @@ func recheck_unlocks() -> void:
 
 
 func delete_save_and_restart() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
+	if saving_enabled and FileAccess.file_exists(SAVE_PATH):   # a test run leaves the real save alone
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	new_game()
 

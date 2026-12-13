@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bj2yuti6kulgo"
-path="res://.godot/imported/dice_tray_wood_planks.png-f6a71c15348e3a93255a1a0f89f7b5fa.ctex"
+path.s3tc="res://.godot/imported/dice_tray_wood_planks.png-f6a71c15348e3a93255a1a0f89f7b5fa.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "078870eb30ce8fa0f96a99052708de4e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/dice_tray_wood_planks.png"
-dest_files=["res://.godot/imported/dice_tray_wood_planks.png-f6a71c15348e3a93255a1a0f89f7b5fa.ctex"]
+dest_files=["res://.godot/imported/dice_tray_wood_planks.png-f6a71c15348e3a93255a1a0f89f7b5fa.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
