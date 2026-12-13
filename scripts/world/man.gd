@@ -42,6 +42,11 @@ func walk_in(dur: float) -> void:
 	await t.finished
 
 
+## His head, where his words fly out from.
+func head_position() -> Vector3:
+	return global_position + Vector3(0, 1.45, 0)
+
+
 ## Screen-space anchor for his speech bubble (above the hat).
 func bubble_anchor() -> Vector3:
 	return global_position + Vector3(0.3, 1.6, 0)

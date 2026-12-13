@@ -139,7 +139,8 @@ func _build_ui() -> void:
 	_ui_root.add_child(banner)
 
 	bubble = SpeechBubble.new()
-	bubble.anchor_func = func(): return _to_screen(world.man.bubble_anchor())
+	bubble.source_func = _speaker_source
+	bubble.extra_busy_func = _scene_busy_rects
 	_ui_root.add_child(bubble)
 	shop.bubble = bubble
 
@@ -292,7 +293,7 @@ func _input(ev: InputEvent) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if mode == Mode.CUTSCENE:
 		return   # the opening can't be skipped: only his lines and Embark take input
-	if mode == Mode.ENDED or mode == Mode.MENU or mode == Mode.TITLE or bubble.is_talking():
+	if mode == Mode.ENDED or mode == Mode.MENU or mode == Mode.TITLE or bubble.is_blocking():
 		return
 	if mode == Mode.FOCUS:
 		_focus_input(ev)
@@ -342,7 +343,7 @@ func _connect_station(s: Station) -> void:
 	s.ui_opened.connect(_on_station_ui.bind(s))
 	s.focus_changed.connect(_on_station_focus.bind(s))
 	s.refocus.connect(func(): if s.focused: world.focus(s, 0.45))
-	s.speak.connect(func(trigger: String): bubble.say_trigger(trigger))
+	s.speak.connect(func(trigger: String): bubble.say_trigger(trigger, true))   # a passing remark
 
 
 func _on_station_ui(control: Control, s: Station) -> void:
@@ -390,6 +391,38 @@ func _update_hover() -> void:
 
 func _to_viewport(screen_pos: Vector2) -> Vector2:
 	return (screen_pos - view_container.global_position) / float(view_container.stretch_shrink)
+
+
+## 3D things in a scene his words should keep clear of: the card in play (placed, held up).
+func _scene_busy_rects() -> Array:
+	if not is_instance_valid(_intro_card) or not _intro_card.is_visible_in_tree():
+		return []
+	var mi := Props.first_mesh(_intro_card)
+	if mi == null:
+		return []
+	var box := mi.get_aabb()
+	var r := Rect2()
+	for i in 8:
+		var p := _to_screen(mi.global_transform * box.get_endpoint(i))
+		r = Rect2(p, Vector2.ZERO) if i == 0 else r.expand(p)
+	return [r.grow(16)]
+
+
+## Where his words come from: his head if it's on screen, else the screen edge in his direction.
+func _speaker_source() -> Dictionary:
+	var vp := get_viewport().get_visible_rect().size
+	var cam := world.camera
+	var head := world.man.head_position()
+	var local := cam.global_transform.affine_inverse() * head
+	if not cam.is_position_behind(head):
+		var p := _to_screen(head)
+		if Rect2(Vector2.ZERO, vp).grow(-8).has_point(p):
+			return {"pos": p, "on_screen": true, "dir": Vector2.ZERO}
+	var d := Vector2(local.x, -local.y)
+	d = d.normalized() if d.length() > 0.001 else Vector2.UP
+	var c := vp / 2
+	var t := minf(absf(c.x / d.x) if absf(d.x) > 0.0001 else INF, absf(c.y / d.y) if absf(d.y) > 0.0001 else INF)
+	return {"pos": c + d * t, "on_screen": false, "dir": d}
 
 
 func _to_screen(world_pos: Vector3) -> Vector2:
@@ -994,7 +1027,10 @@ func _dice_test(dir: String) -> void:
 	var st: DiceStation = world.current_station()
 	var man_hit := world.pick(_to_viewport(_to_screen(world.man.global_position + Vector3(0, 1.3, 0))))
 	print("PICK man (dice station) -> ", man_hit.get("owner"))
-	st.on_action()
+	st.on_action()                       # lean in: no menu
+	await get_tree().create_timer(0.8).timeout
+	print("DICE lean in: focused %s, menu open %s" % [st.focused, _ui_root.get_children().any(func(c): return c is DiceMenu)])
+	st.on_clicked(null)                  # click the tray in the close-up: the menu
 	await get_tree().create_timer(0.3).timeout
 	var menu: DiceMenu = _ui_root.get_children().filter(func(c): return c is DiceMenu)[0]
 	menu._select_all()
@@ -1054,9 +1090,27 @@ func _run_bones_test(dir: String) -> void:
 	await get_tree().create_timer(1.2).timeout
 	var st: DiceStation = world.current_station()
 	print("BONES variants ", st.variants(), " current ", st.variant)
+	# dialogue at the table: out of his head
+	GameState.debug = false
+	bubble.say(["The suit of strength. Power. If you're looking for bigger payouts, grab some Spades."])
+	await get_tree().create_timer(0.18).timeout
+	await _shot(dir, "d1_head_flying")
+	await get_tree().create_timer(0.8).timeout
+	await _shot(dir, "d2_head_settled")
+	bubble.advance()
+	_toggle(Mode.SHOP)
+	await get_tree().create_timer(0.6).timeout
+	bubble.say(["Short one."])
+	await get_tree().create_timer(0.9).timeout
+	await _shot(dir, "d3_shop_line")
+	bubble.stop()
+	_toggle(Mode.SHOP)
+	await get_tree().create_timer(0.5).timeout
+	GameState.debug = true
 	st.selection = {"hearts": 1}
-	st.enter_focus()
+	st.on_action()                       # lean in - no Choose Dice menu any more
 	await get_tree().create_timer(1.0).timeout
+	print("BONES lean in: focused %s, menu open %s" % [st.focused, _ui_root.get_children().any(func(c): return c is DiceMenu)])
 	await _shot(dir, "b1_dice_focus_arrows")
 	st.switch_variant(1)
 	await get_tree().create_timer(0.22).timeout
@@ -1066,7 +1120,9 @@ func _run_bones_test(dir: String) -> void:
 	GameState.debug = false              # so his line can show
 	var shown := bubble.lines_shown
 	st.on_action()                       # roll with one die
-	await get_tree().create_timer(1.2).timeout
+	await get_tree().create_timer(0.2).timeout
+	await _shot(dir, "b4a_line_from_top")
+	await get_tree().create_timer(1.0).timeout
 	print("BONES one die: talking %s, lines %d" % [bubble.is_talking(), bubble.lines_shown - shown])
 	await _shot(dir, "b4_one_die_line")
 	bubble.stop()

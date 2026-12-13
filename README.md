@@ -54,7 +54,7 @@ If you change their sizes, keep `TRAY` / `TRACK` / `THUMB` in step with `collect
 | `scripts/autoload/game_state.gd` | Currencies, cards, unlocks, packs, card-modified stats, save/load (`user://save.json`) |
 | `scripts/main.gd` | Views (table / shop / collection), input, intro cutscene, win/lose, screenshot test |
 | `scripts/world/` | Table, lamps, the man, camera movement, stations (`coin_flip_station.gd`, `dice_station.gd` + `die.gd`; new games extend `station.gd`) |
-| `scripts/ui/` | HUD, Collection, Pack Shop, speech bubble, debug panel |
+| `scripts/ui/` | HUD, Collection, Pack Shop, his dialogue (`speech_bubble.gd`), debug panel |
 
 ### Adding a game
 
@@ -115,7 +115,15 @@ Hovering a card shows a framed felt panel, the same look as the trays. It's `art
 
 - Cash's icon is bright green everywhere (`UiKit.currency_tint()`); Blood's is red.
 - Suit names in menus take the suit's colour: pack names, card names, Dice menu rows (`UiKit.suit_ui_color()`, `UiKit.suit_in()`). Spades stays light, because black doesn't read on dark wood.
-- In his speech bubble, suit names are bold and in the suit's colour, Spades in black (`UiKit.suit_bbcode()`).
+- In his dialogue, suit names are bold and in the suit's colour; Spades is black with a light outline (`UiKit.suit_bbcode(text, true)`).
+
+### His dialogue
+
+- No box: outlined words that fly in from wherever he is (`SpeechBubble`, `main._speaker_source()`).
+  - He's on screen: each line flies out of his head, growing as it goes.
+  - He's off screen (e.g. the top-down Bones view, where he's past the top edge): it flies in from that edge.
+- Where it settles is chosen per line: the spot covering the least UI (panels, buttons, labels, cards), the least of the middle of the screen, and not his face or a card he's holding, close to him, at the largest font size that fits (18-40).
+- `say(lines)` waits for a click / Space / E per line. `say(lines, true)` is a passing remark (Bones with one die): it fades by itself and doesn't hold up play. Station `speak` signals use that.
 
 ### Card tags on menus
 
@@ -201,6 +209,7 @@ It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that pr
 
 ### Dice
 
+- Click the station (or Space) to lean in. In the close-up, clicking the tray (or Choose Dice) opens the Choose Dice menu; Space / Roll rolls (with nothing chosen, Space opens the menu). The menu never opens from the table, so leaning in to switch to Bones doesn't bring it up.
 - Dice per suit = copies of that suit's 6 (max 4); the d20 comes with Judgement. The station unlocks with your first 6 (`rank:6` in the Games tab).
 - Ante: `ante_basic` cash per basic die, `ante_minor` of the matching resource per Minor die (Cups = glass, Swords = steel, Pentacles = blood, Wands = karma), `ante_d20` for the d20. Payout = total x `payout_mult`.
 - Dice roll on their own physics layer (2), so they and the tray walls never block clicks.

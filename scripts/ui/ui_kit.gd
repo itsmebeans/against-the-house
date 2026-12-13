@@ -115,11 +115,19 @@ static func suit_in(text: String) -> String:
 
 ## For his speech bubble (rich text): every suit name in bold, in that suit's own colour
 ## (Spades in black - the bubble is light, so it reads).
-static func suit_bbcode(text: String) -> String:
+## Suit names in bold and their suit's colour. on_dark: for outlined text over the scene (his dialogue) -
+## colours are brightened, and Spades stays black with a light outline so it still stands out.
+static func suit_bbcode(text: String, on_dark := false) -> String:
 	for w in SUIT_WORDS:
-		var col := Data.suit_color(SUIT_WORDS[w]).darkened(0.1)
+		var suit: String = SUIT_WORDS[w]
+		var col := Data.suit_color(suit).darkened(0.1)
 		var re := RegEx.create_from_string("\\b(%ss?)\\b" % w)
-		text = re.sub(text, "[b][color=#%s]$1[/color][/b]" % col.to_html(false), true)
+		if on_dark and col.get_luminance() < 0.2:
+			text = re.sub(text, "[b][outline_color=#e8dcc4][color=#%s]$1[/color][/outline_color][/b]" % col.to_html(false), true)
+		elif on_dark:
+			text = re.sub(text, "[b][color=#%s]$1[/color][/b]" % Data.suit_color(suit).lightened(0.15).to_html(false), true)
+		else:
+			text = re.sub(text, "[b][color=#%s]$1[/color][/b]" % col.to_html(false), true)
 	return text
 
 

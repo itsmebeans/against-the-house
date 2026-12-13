@@ -1,6 +1,8 @@
 class_name DiceStation
 extends Station
-## Dice, base version. Pick dice (menu) -> top-down view of the tray -> click the tray to roll.
+## Dice, base version. Click the station to lean in (top-down view of the tray). In the close-up, click the
+## tray to choose dice (menu), Space / Roll to roll. The menu only ever opens from inside the close-up, so
+## leaning in to get to a variant (Bones) never brings it up.
 ## Dice fly in from the right, physics decides the result, payout = total x payout_mult in cash.
 ## Ante per die: basic suits cost cash, Minor suits cost their resource (see Game Stats: dice).
 ##
@@ -166,6 +168,24 @@ func _build_ui() -> void:
 		_ui.add_child(names)
 	if variant == "bones" and bones:
 		_ui.add_child(bones.make_panel())
+	else:
+		_ui.add_child(_dice_panel())
+
+
+## The Dice close-up panel: Choose Dice and Roll.
+func _dice_panel() -> Control:
+	var p := PanelContainer.new()
+	UiKit.anchor(p, 1.0, 1.0, Vector2(-16, -16), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	p.add_child(v)
+	v.add_child(UiKit.label("DICE", 24, UiKit.GOLD))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	v.add_child(row)
+	row.add_child(UiKit.button("Choose Dice", open_menu, 18))
+	row.add_child(UiKit.button("Roll  [Space]", roll, 18))
+	return p
 
 
 ## Floor and walls. The right wall is low while dice fly in over it, then a tall gate closes it.
@@ -209,7 +229,10 @@ func on_clicked(collider: Node) -> void:
 		else:
 			enter_focus()
 		return
-	on_action()
+	if focused:
+		open_menu()        # the Choose Dice menu: only from the tray, in the close-up
+	else:
+		enter_focus()
 
 
 func on_action() -> void:
@@ -220,9 +243,12 @@ func on_action() -> void:
 			enter_focus()
 		return
 	if focused:
-		roll()
-	elif not rolling:
-		open_menu()
+		if DiceMenu.count(_usable_selection()) == 0 and not rolling:
+			open_menu()    # nothing chosen yet: choose first
+		else:
+			roll()
+	else:
+		enter_focus()
 
 
 func open_menu() -> void:
@@ -232,7 +258,8 @@ func open_menu() -> void:
 		GameState.flags["dice_selection"] = sel
 		menu.queue_free()
 		info_changed.emit()
-		enter_focus())
+		if not focused:
+			enter_focus())
 	menu.cancelled.connect(menu.queue_free)
 	ui_opened.emit(menu)
 
@@ -264,14 +291,14 @@ func focus_hint() -> String:
 	if variant == "bones":
 		return "Click two dice to choose them  -  Space: roll  -  Enter: pay out  -  < >: switch game  -  Esc: step back"
 	if variants().size() > 1:
-		return "Click the tray (or Space) to roll  -  < >: switch game  -  Esc to step back"
-	return "Click the tray (or Space) to roll  -  Esc to step back"
+		return "Click the tray to choose dice  -  Space: roll  -  < >: switch game  -  Esc: step back"
+	return "Click the tray to choose dice  -  Space: roll  -  Esc: step back"
 
 
 func action_hint() -> String:
 	if variant == "bones":
 		return "Click the table or press Space to play Bones"
-	return "Click the tray or press Space to choose dice"
+	return "Click the tray or press Space to lean in"
 
 
 # ------------------------------------------------------------------ rolling
