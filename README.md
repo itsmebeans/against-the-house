@@ -65,6 +65,18 @@ Every game shows the extras the player hasn't unlocked yet, with a padlock, so t
 - Something not discovered yet shows `UiKit.UNKNOWN_ICON` ("?") instead of its icon (e.g. a dice suit you own no dice of).
 - The debug panel (F1) has a toggle that unlocks all of them.
 
+### Coin Flip
+
+- Click the mat to lean in; click the coin or press Space to flip. A flip costs the coin's value. Heads returns the coin plus value x `payout_ratio`; tails loses it.
+- Modifiers (Card Modifiers tab, `active` TRUE):
+  - 2 of Hearts: `flip_time`, 3s down to 1s.
+  - 2 of Pentacles: `coin_value`, $0.01 up to $1.00, and the coin skin.
+  - 2 of Spades: `payout_ratio`, 2:1 up to 10:1.
+  - 2 of Clubs: `heads_chance`, 50% up to 60%.
+- Coin skins: `art/textures/coins/<penny|nickel|dime|quarter|dollar>.png`, from `tools/make_textures.py`. Heads is a bright field with a dark profile; tails is a dark field with a bright house and the value.
+- The close-up shows `ModifierPanel`: every active modifier for the game, with level pips, or a padlock if you don't own the card yet. Its `name` and `format` columns come from the Card Modifiers tab.
+- The screenshot test takes `--flips=N`: it flips N times and checks the money against the stats.
+
 ### 21
 
 - Unlocked by The World (major_21). Click the felt for the top-down view. Space deals / hits, Enter stays, arrow keys change the wager.
@@ -91,7 +103,7 @@ To test real saving from the editor, clear that field. Exported builds never get
 
 ### Screenshot test
 
-`godot --path . -- --shots=<folder> [--intro=1] [--rolls=N] [--hands=N]` plays through the main views on a throwaway save and writes PNGs.
+`godot --path . -- --shots=<folder> [--intro=1] [--rolls=N] [--hands=N] [--flips=N]` plays through the main views on a throwaway save and writes PNGs.
 It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that print how flat the dice landed and their average.
 
 ### Dice

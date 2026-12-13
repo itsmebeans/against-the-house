@@ -64,6 +64,71 @@ def coin_faces():
     return im
 
 
+# Coin skins, picked by copies of 2 of Pentacles: (name, metal, scale, tails label)
+COIN_SKINS = [
+    ("penny", (184, 104, 52), "1c"),
+    # silvers lean blue so they still read as silver under the warm lamps
+    ("nickel", (138, 150, 156), "5c"),
+    ("dime", (196, 212, 232), "10c"),
+    ("quarter", (166, 182, 204), "25c"),
+    ("dollar", (222, 176, 58), "$1"),
+]
+
+
+def _shade(rgb, k):
+    return tuple(clamp(c * k) for c in rgb)
+
+
+def coin_skin(metal, label):
+    """128x64 atlas, heads left / tails right (64px each), matching the coin model's UVs.
+    Heads: bright field with a dark embossed profile. Tails: dark field with a bright house
+    ("the House") and the value - the swapped light/dark reads at a glance mid-table."""
+    im = Image.new("RGB", (128, 64), _shade(metal, 0.55))
+    hi, mid, lo, deep = _shade(metal, 1.15), metal, _shade(metal, 0.62), _shade(metal, 0.38)
+
+    # heads
+    h = Image.new("RGB", (64, 64), lo)
+    d = ImageDraw.Draw(h)
+    d.ellipse([1, 1, 62, 62], fill=hi, outline=deep)
+    d.ellipse([5, 5, 58, 58], outline=mid)
+    for i in range(24):                      # beaded border
+        a = i / 24 * math.tau
+        x, y = 32 + math.cos(a) * 27.5, 32 + math.sin(a) * 27.5
+        d.point((round(x), round(y)), fill=lo)
+    # profile bust facing left: trench-coat shoulders, popped collar, the man's hat
+    d.polygon([(12, 62), (16, 50), (26, 43), (42, 43), (52, 51), (54, 62)], fill=lo)   # coat
+    d.polygon([(26, 43), (33, 51), (30, 55), (22, 47)], fill=deep)                   # collar
+    d.polygon([(42, 43), (36, 51), (40, 55), (47, 47)], fill=deep)
+    d.rectangle([30, 34, 37, 44], fill=lo)                                            # neck
+    d.ellipse([25, 18, 41, 37], fill=lo)                                              # head
+    d.polygon([(26, 24), (19, 30), (26, 31)], fill=lo)                                # nose
+    d.polygon([(26, 32), (27, 36), (31, 37)], fill=lo)                                # chin
+    d.polygon([(25, 19), (43, 19), (40, 9), (28, 9)], fill=deep)                       # hat crown
+    d.rectangle([17, 19, 49, 21], fill=deep)                                          # brim
+    d.line([(28, 17), (40, 17)], fill=mid)                                            # hat band
+    d.line([(34, 23), (34, 30)], fill=hi)                                             # ear
+    d.point([(28, 25)], fill=hi)                                                      # eye glint
+    mask = Image.new("L", (64, 64), 0)
+    ImageDraw.Draw(mask).ellipse([1, 1, 62, 62], fill=255)
+    im.paste(h, (0, 0), mask)
+
+    # tails
+    t = Image.new("RGB", (64, 64), lo)
+    d = ImageDraw.Draw(t)
+    d.ellipse([1, 1, 62, 62], fill=deep, outline=hi)
+    d.ellipse([5, 5, 58, 58], outline=lo)
+    d.polygon([(15, 30), (32, 13), (49, 30)], fill=hi)                      # roof
+    d.rectangle([19, 30, 45, 44], fill=hi)                                 # house
+    d.rectangle([29, 36, 35, 44], fill=deep)                               # door
+    d.rectangle([22, 33, 26, 37], fill=deep)                               # window
+    d.rectangle([38, 33, 42, 37], fill=deep)
+    _pixel_text(d, (32, 50), label, 11, hi, anchor="mm")
+    # The coin turns over about its X axis, so the tails half is stored upside down to read upright.
+    t = t.rotate(180)
+    im.paste(t, (64, 0), mask)
+    return im
+
+
 def card_back():
     im = Image.new("RGB", (32, 44), (120, 22, 30))
     d = ImageDraw.Draw(im)
@@ -267,6 +332,9 @@ def main():
         d6_atlas(body, pip).save(os.path.join(OUT, "dice", f"d6_{suit}.png"))
     d20_atlas().save(os.path.join(OUT, "dice", "d20.png"))
     tray_felt().save(os.path.join(OUT, "felt.png"))
+    os.makedirs(os.path.join(OUT, "coins"), exist_ok=True)
+    for name, metal, label in COIN_SKINS:
+        coin_skin(metal, label).save(os.path.join(OUT, "coins", f"{name}.png"))
     os.makedirs(os.path.join(OUT, "cards"), exist_ok=True)
     for suit in SUIT_RGB:
         for rank in RANKS:

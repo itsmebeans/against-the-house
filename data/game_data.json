@@ -1594,7 +1594,7 @@
    "unlocked_by": "major_00",
    "status": "Built",
    "variant_of": "",
-   "notes": "Base version: pay ante, 50/50 heads pays out"
+   "notes": "Click to zoom in, click the coin to flip. A flip costs the coin's value; heads pays value x payout ratio plus the coin back. Modifiers: 2 of Hearts/Pentacles/Spades/Clubs."
   },
   "dice": {
    "id": "dice",
@@ -1823,25 +1823,29 @@
    "card_id": "2_hearts",
    "game": "coin_flip",
    "stat": "flip_time",
-   "L0": 5,
-   "L1": 4,
-   "L2": 3,
-   "L3": 2,
+   "L0": 3,
+   "L1": 2.5,
+   "L2": 2,
+   "L3": 1.5,
    "L4": 1,
-   "active": false,
-   "notes": "Speed (seconds per flip)"
+   "active": true,
+   "notes": "Seconds per flip; each copy is 0.5s faster",
+   "name": "Flip Speed",
+   "format": "seconds"
   },
   {
    "card_id": "2_spades",
    "game": "coin_flip",
-   "stat": "payout_mult",
-   "L0": 1,
-   "L1": 2.5,
-   "L2": 5,
-   "L3": 7.5,
+   "stat": "payout_ratio",
+   "L0": 2,
+   "L1": 4,
+   "L2": 6,
+   "L3": 8,
    "L4": 10,
-   "active": false,
-   "notes": "Payout multiplier"
+   "active": true,
+   "notes": "Heads pays coin value x this (plus the coin back)",
+   "name": "Payout",
+   "format": "ratio"
   },
   {
    "card_id": "2_diamonds",
@@ -1853,7 +1857,9 @@
    "L3": 0.1875,
    "L4": 0.25,
    "active": false,
-   "notes": "Chance a win also drops cardboard"
+   "notes": "Chance a win also drops cardboard",
+   "name": "",
+   "format": ""
   },
   {
    "card_id": "2_clubs",
@@ -1864,8 +1870,10 @@
    "L2": 0.55,
    "L3": 0.575,
    "L4": 0.6,
-   "active": false,
-   "notes": ""
+   "active": true,
+   "notes": "Chance the coin lands heads",
+   "name": "Heads Chance",
+   "format": "percent"
   },
   {
    "card_id": "2_cups",
@@ -1877,7 +1885,9 @@
    "L3": 4,
    "L4": 0.01,
    "active": false,
-   "notes": "0 = no automation; else seconds between auto flips"
+   "notes": "0 = no automation; else seconds between auto flips",
+   "name": "",
+   "format": ""
   },
   {
    "card_id": "2_swords",
@@ -1889,19 +1899,23 @@
    "L3": 0.6,
    "L4": 0.8,
    "active": false,
-   "notes": "Fraction of ante returned on tails"
+   "notes": "Fraction of ante returned on tails",
+   "name": "",
+   "format": ""
   },
   {
    "card_id": "2_pentacles",
    "game": "coin_flip",
-   "stat": "ante",
+   "stat": "coin_value",
    "L0": 0.01,
    "L1": 0.05,
    "L2": 0.1,
    "L3": 0.25,
    "L4": 1,
-   "active": false,
-   "notes": "Coin type - higher cost, higher payout"
+   "active": true,
+   "notes": "Penny > Nickel > Dime > Quarter > Golden Dollar. A flip costs the coin; the coin skin follows this",
+   "name": "Coin Value",
+   "format": "cash"
   },
   {
    "card_id": "2_wands",
@@ -1913,39 +1927,41 @@
    "L3": 3,
    "L4": 2,
    "active": false,
-   "notes": "Karma to force heads (0 = cannot cheat)"
+   "notes": "Karma to force heads (0 = cannot cheat)",
+   "name": "",
+   "format": ""
   }
  ],
  "game_stats": [
   {
    "game": "coin_flip",
-   "stat": "ante",
-   "value": 1,
-   "notes": "Cash paid per flip"
+   "stat": "coin_value",
+   "value": 0.01,
+   "notes": "Coin Value: what a flip costs, and what payouts are based on (2 of Pentacles)"
   },
   {
    "game": "coin_flip",
-   "stat": "win_return",
-   "value": 3,
-   "notes": "Heads returns ante x this x payout_mult"
+   "stat": "payout_ratio",
+   "value": 2,
+   "notes": "Heads pays coin value x this, plus the coin back - 2:1 (2 of Spades)"
   },
   {
    "game": "coin_flip",
    "stat": "payout_mult",
    "value": 1,
-   "notes": ""
+   "notes": "Extra multiplier on the heads payout (1 = none)"
   },
   {
    "game": "coin_flip",
    "stat": "heads_chance",
    "value": 0.5,
-   "notes": ""
+   "notes": "Chance of heads (2 of Clubs)"
   },
   {
    "game": "coin_flip",
    "stat": "flip_time",
-   "value": 2,
-   "notes": "Seconds the flip animation takes / cooldown"
+   "value": 3,
+   "notes": "Seconds per flip (2 of Hearts)"
   },
   {
    "game": "coin_flip",

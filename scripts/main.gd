@@ -553,11 +553,7 @@ func _run_screenshot_test(dir: String) -> void:
 	var coin_hit := world.pick(_to_viewport(_to_screen((world.current_station() as CoinFlipStation).coin.global_position)))
 	var man_hit := world.pick(_to_viewport(_to_screen(world.man.global_position + Vector3(0, 1.3, 0))))
 	print("PICK coin -> ", coin_hit.get("owner"), "   man -> ", man_hit.get("owner"))
-	world.current_station().on_action()
-	await get_tree().create_timer(0.35).timeout
-	await _shot(dir, "2_flip_midair")
-	await get_tree().create_timer(2.2).timeout
-	await _shot(dir, "3_after_flip")
+	await _coin_test(dir)
 	_set_mode(Mode.COLLECTION)
 	await get_tree().create_timer(1.0).timeout
 	await _shot(dir, "4_collection")
@@ -655,6 +651,50 @@ func _play_21_hand(st: TwentyOneStation) -> void:
 		await get_tree().process_frame
 		while st._busy:
 			await get_tree().process_frame
+
+
+func _coin_test(dir: String) -> void:
+	var st: CoinFlipStation = world.current_station()
+	st.on_action()                       # lean in
+	await get_tree().create_timer(0.9).timeout
+	await _shot(dir, "2a_coin_focus")
+	var coin_pick := world.pick(_to_viewport(_to_screen(st.coin.global_position)))
+	print("PICK coin (close-up) -> ", coin_pick.get("owner"))
+	st.on_action()                       # flip
+	await get_tree().create_timer(0.9).timeout
+	await _shot(dir, "2_flip_midair")
+	while st.flipping:
+		await get_tree().process_frame
+	await _shot(dir, "3_after_flip")
+	# every coin skin, heads and tails
+	for lvl in 5:
+		while GameState.get_copies("2_pentacles") < lvl:
+			GameState.add_card("2_pentacles")
+		for side in [0.0, PI]:
+			st.coin.rotation.x = side
+			await get_tree().create_timer(0.15).timeout
+			await _shot(dir, "3_skin_%d_%s" % [lvl, "heads" if side == 0.0 else "tails"])
+	# bulk flips at the current levels: heads rate and money per flip should match the stats
+	var n := int(_cmd_arg("flips") if _cmd_arg("flips") != "" else "0")
+	if n > 0:
+		Engine.time_scale = 20.0
+		var heads := 0
+		var start: float = GameState.currencies.cash
+		for i in n:
+			st.flip()
+			while st.flipping:
+				await get_tree().process_frame
+			if st.last_result == "Heads":
+				heads += 1
+		Engine.time_scale = 1.0
+		var v := st.coin_value()
+		var expect := heads * st.heads_profit() - (n - heads) * v
+		print("COIN %d flips: heads %.1f%% (stat %.1f%%), cash %+.2f (expected %+.2f), value %.2f ratio %s time %.1fs" % [
+				n, 100.0 * heads / n, 100.0 * GameState.stat("coin_flip", "heads_chance"),
+				GameState.currencies.cash - start, expect, v, GameState.stat("coin_flip", "payout_ratio"),
+				GameState.stat("coin_flip", "flip_time")])
+	st.leave_focus()
+	await get_tree().create_timer(0.6).timeout
 
 
 func _dice_test(dir: String) -> void:
