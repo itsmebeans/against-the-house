@@ -356,6 +356,16 @@ def build_bones_tray():
     return build_tray(BONES_W, BONES_D, "BonesTray")
 
 
+# The Card Collection's tray, held in front of you when you look down. Inner size matches the
+# collection's rendered area (1221 x 510 px) - keep in step with scripts/world/collection_tray.gd.
+COLL_W = 0.80
+COLL_D = COLL_W * 510 / 1221
+
+
+def build_collection_tray():
+    return build_tray(COLL_W, COLL_D, "CollectionTray")
+
+
 # ---- Bones counter (a pewter tally counter; see "art style references/item_refs/ref_bones counter.jpg")
 # Written in Godot coordinates (x right, y up, z toward the player) - G() converts to Blender's.
 # Keep in step with scripts/world/tally_counter.gd.
@@ -467,6 +477,7 @@ def main():
         "dice_tray": build_tray,
         "bones_tray": build_bones_tray,
         "bones_counter": build_bones_counter,
+        "collection_tray": build_collection_tray,
     }
     # build only some:  blender ... --python build_props.py -- bones_tray
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

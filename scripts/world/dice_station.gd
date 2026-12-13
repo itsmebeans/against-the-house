@@ -30,6 +30,9 @@ const COLS := 8                # dice per row in the layout
 const STEP := 0.085            # spacing between dice in the layout
 const POCKET := Vector3(0, 0.25, 0.8)   # where unused dice go: off the bottom of the close-up view
 const LIFT := 0.012            # a chosen die sits this much higher, on its plate
+const POCKET_TIME := 0.35      # the unchosen dice leaving for your pocket
+const TOSS_PAUSE := 0.5        # then a beat before the toss (none if every die is chosen)
+const MERGE_DELAY := 0.5       # scores shown this long, then they fly together into the total
 
 var phase := Phase.SETUP
 var rolling := false
@@ -462,27 +465,34 @@ func roll() -> void:
 		return
 	phase = Phase.ROLLING
 	rolling = true
-	_roll_t = 0.0
-	_still_t = 0.0
-	_nudges = 0
 	_dice.clear()
+	_refresh_button()
+	info_changed.emit()
+	# first the dice you didn't choose go back in your pocket; then (after a beat) the chosen ones are tossed
+	var pocketed := 0
 	for sl in _slots:
 		sl.plate.visible = false
 		sl.rolled = sl.on
-		var d: Die = sl.die
+		if not sl.on:
+			pocketed += 1
+			var d: Die = sl.die
+			var t := create_tween()
+			t.tween_property(d, "position", Vector3(sl.home.x, 0, 0) + _pocket(), POCKET_TIME) \
+					.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			t.tween_callback(func(): d.visible = false)
+	if pocketed > 0:
+		await get_tree().create_timer(POCKET_TIME + TOSS_PAUSE).timeout
+	_roll_t = 0.0
+	_still_t = 0.0
+	_nudges = 0
+	for sl in _slots:
 		if sl.on:
+			var d: Die = sl.die
 			d.freeze = false
 			d.sleeping = false
 			d.linear_velocity = Vector3(randf_range(-1.6, 1.6), randf_range(1.2, 1.9), randf_range(-1.0, 1.0))
 			d.angular_velocity = Vector3(randf_range(-30, 30), randf_range(-30, 30), randf_range(-30, 30))
 			_dice.append(d)
-		else:
-			var t := create_tween()
-			t.tween_property(d, "position", Vector3(sl.home.x, 0, 0) + _pocket(), 0.35) \
-					.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			t.tween_callback(func(): d.visible = false)
-	_refresh_button()
-	info_changed.emit()
 
 
 ## Your pocket: below the bottom edge of the close-up view.
@@ -580,9 +590,48 @@ func _finish() -> void:
 	last_total = total
 	var payout := total * GameState.stat(GAME, "payout_mult")
 	GameState.add_currency("cash", payout)
-	float_text("%d  ->  +$%s" % [total, Data.format_amount(payout)], UiKit.GOLD, TRAY_POS + Vector3(0, 0.2, -TRAY_D / 2 - 0.02), 0.5)
 	_refresh_button()
 	info_changed.emit()
+	_merge_scores(total)
+
+
+## The dice's score labels fly into the middle of the tray and become one big number: the roll's total.
+## It stays until Reset.
+func _merge_scores(total: int) -> void:
+	await get_tree().create_timer(MERGE_DELAY).timeout
+	if phase != Phase.RESULT:
+		return
+	var centre := TRAY_POS + Vector3(0, 0.09, 0)
+	var dur := 0.45
+	for i in _labels.size():
+		var l := _labels[i]
+		var t := l.create_tween().set_parallel(true)
+		var delay := randf_range(0.0, 0.12)
+		t.tween_property(l, "position", centre, dur).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		t.tween_property(l, "modulate:a", 0.0, 0.12).set_delay(delay + dur - 0.1)
+	await get_tree().create_timer(dur + 0.12).timeout
+	if phase != Phase.RESULT:
+		return
+	_clear_labels()
+	var big := Label3D.new()
+	big.text = str(total)
+	big.font_size = 96
+	big.pixel_size = 0.0016
+	big.outline_size = 22
+	big.outline_modulate = Color(0, 0, 0, 0.9)
+	big.modulate = UiKit.GOLD
+	big.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	big.no_depth_test = true
+	big.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	big.position = centre
+	big.scale = Vector3.ONE * 0.4
+	label_layer(_base).add_child(big)
+	_labels.append(big)
+	var t := big.create_tween()
+	t.tween_property(big, "scale", Vector3.ONE * 1.15, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(big, "scale", Vector3.ONE, 0.12)
+	float_text("+$%s" % Data.format_amount(total * GameState.stat(GAME, "payout_mult")), UiKit.CASH_GREEN,
+			centre + Vector3(0, 0.05, -0.12), 0.5)
 
 
 func _label_die(d: Die, v: int) -> void:
@@ -596,7 +645,7 @@ func _label_die(d: Die, v: int) -> void:
 	l.no_depth_test = true
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	l.position = d.position + Vector3(0.035, 0.05, -0.03)
-	_base.add_child(l)
+	label_layer(_base).add_child(l)
 	_labels.append(l)
 
 

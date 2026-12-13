@@ -24,7 +24,7 @@ OUT = os.path.join(ROOT, "art", "ui")
 # Sizes in texture pixels (shown at 3x in game) - keep in step with scripts/ui/collection.gd
 TRAY = (407, 216)
 FRAME = 9
-TRACK = (10, 176)
+TRACK = (10, 132)   # 3 rows of the Collection (132 px each at 3x = 396)
 THUMB = (10, 18)
 TIP = (32, 32)
 TIP_FRAME = 5      # UiKit.TOOLTIP_MARGIN (21) = 7 px x 3: the frame plus the brass corners (6 px) and shadow

@@ -141,7 +141,7 @@ func build_row() -> void:
 		d.add_child(plate)
 		var tag := _cost_tag(kinds[i])
 		tag.position = Vector3(d.position.x, TABLE_Y + 0.105, ROW_Z)
-		add_child(tag)
+		labels().add_child(tag)
 		_row.append({"kind": kinds[i], "die": d, "plate": plate, "tag": tag})
 	chosen = []
 	for i in mini(2, _row.size()):
@@ -368,8 +368,14 @@ func _label_die(d: Die, v: int) -> void:
 	l.no_depth_test = true
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	l.position = d.position + Vector3(0.03, 0.045, -0.025)
-	add_child(l)
+	labels().add_child(l)
 	_labels.append(l)
+
+
+## Where floating labels go: the station's label layer (shown only in the close-up).
+func labels() -> Node3D:
+	var st := get_parent() as Station
+	return st.label_layer(self) if st else self
 
 
 func _clear_dice() -> void:

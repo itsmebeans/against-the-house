@@ -155,7 +155,9 @@ func _refresh_currencies() -> void:
 
 func refresh_station() -> void:
 	var s := world.current_station() if world else null
-	_station_panel.visible = s != null and s.show_panel()
+	# off the table (looking down at the Collection, up at the shop) the station's panel and arrows stay hidden
+	var on_table := world != null and (world.view == World.View.TABLE or world.view == World.View.FOCUS)
+	_station_panel.visible = s != null and s.show_panel() and on_table
 	if s == null:
 		return
 	_station_title.text = s.display_name().to_upper()
@@ -177,8 +179,8 @@ func refresh_station() -> void:
 	_station_hint.text = s.focus_hint() if s.focused else s.action_hint()
 	_station_hint.visible = _station_hint.text != ""
 	var n := world.stations.size()
-	_arrows[0].visible = world.current > 0 and not s.focused
-	_arrows[1].visible = world.current < n - 1 and not s.focused
+	_arrows[0].visible = world.current > 0 and not s.focused and on_table
+	_arrows[1].visible = world.current < n - 1 and not s.focused and on_table
 
 
 ## Close-up on a station: keep its panel (with the close-up hint), hide the side arrows.

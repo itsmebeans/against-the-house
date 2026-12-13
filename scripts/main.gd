@@ -14,6 +14,10 @@ const FOOL_TEX := preload("res://art/textures/card_fool.png")
 var mode := Mode.TABLE
 var hud: Hud
 var collection: CollectionScreen
+var collection_tray: CollectionTray3D   # the 3D tray the collection is drawn on (held in front of you)
+var _tip: PanelContainer                # the Collection's hover panel, on screen
+var _tip_id := ""
+var _tip_t := 0.0
 var shop: PackShop
 var bubble: SpeechBubble
 var debug_panel: DebugPanel
@@ -82,6 +86,7 @@ func _process(delta: float) -> void:
 		if mode == Mode.TABLE or mode == Mode.FOCUS:
 			hud.refresh_station()
 	_update_hover()
+	_update_collection_tip(delta)
 
 
 # ------------------------------------------------------------------ setup
@@ -120,9 +125,9 @@ func _build_ui() -> void:
 	hud.shop_requested.connect(func(): _toggle(Mode.SHOP))
 	hud.collection_requested.connect(func(): _toggle(Mode.COLLECTION))
 
-	collection = CollectionScreen.new()
-	collection.visible = false
-	_ui_root.add_child(collection)
+	collection_tray = CollectionTray3D.new()
+	world.rig.add_child(collection_tray)
+	collection = collection_tray.screen
 	collection.closed.connect(func(): _set_mode(Mode.TABLE))
 
 	shop = PackShop.new()
@@ -164,6 +169,7 @@ func _set_mode(m: Mode, instant := false) -> void:
 		var cs := world.current_station()
 		if cs and cs.focused:
 			cs.focused = false   # leaving the close-up some other way (shop, collection...)
+			cs._show_label_layers(false)
 		if is_instance_valid(_focus_ui):
 			_focus_ui.queue_free()
 	mode = m
@@ -182,7 +188,7 @@ func _set_mode(m: Mode, instant := false) -> void:
 	hud.set_table_ui_visible(m == Mode.TABLE)
 	if m == Mode.FOCUS:
 		hud.set_focus_ui()
-	_fade_control(collection, m == Mode.COLLECTION, dur)
+	collection_tray.set_shown(m == Mode.COLLECTION, dur)
 	_fade_control(shop, m == Mode.SHOP, dur)
 	if m == Mode.TABLE:
 		_maybe_say_pending.call_deferred()
@@ -293,6 +299,11 @@ func _input(ev: InputEvent) -> void:
 
 # ------------------------------------------------------------------ input
 func _unhandled_input(ev: InputEvent) -> void:
+	# the Collection tray: the mouse goes through to the cards drawn on it
+	if mode == Mode.COLLECTION and ev is InputEventMouse:
+		if collection_tray.forward(ev, world.camera, _to_viewport(ev.position)):
+			get_viewport().set_input_as_handled()
+			return
 	if mode == Mode.CUTSCENE:
 		return   # the opening can't be skipped: only his lines and Embark take input
 	if mode == Mode.ENDED or mode == Mode.MENU or mode == Mode.TITLE or bubble.is_blocking():
@@ -389,6 +400,46 @@ func _update_hover() -> void:
 		if not hit.is_empty() and ((hit.owner is Man and mode != Mode.FOCUS) or hit.owner == world.current_station()):
 			shape = Input.CURSOR_POINTING_HAND
 	Input.set_default_cursor_shape(shape)
+
+
+## The Collection's hover panel: shown on screen next to the mouse after a moment over a card.
+func _update_collection_tip(delta: float) -> void:
+	var id := ""
+	if mode == Mode.COLLECTION:
+		id = collection_tray.hovered_card(world.camera, _to_viewport(get_viewport().get_mouse_position()))
+	if id != _tip_id:
+		_tip_id = id
+		_tip_t = 0.0
+		if is_instance_valid(_tip):
+			_tip.queue_free()
+	if id == "":
+		return
+	_tip_t += delta
+	if _tip_t >= 0.35 and not is_instance_valid(_tip):
+		show_collection_tip(id)
+	if is_instance_valid(_tip):
+		_place_tip(get_viewport().get_mouse_position())
+
+
+func show_collection_tip(id: String) -> void:
+	if is_instance_valid(_tip):
+		_tip.queue_free()
+	_tip = PanelContainer.new()
+	_tip.add_theme_stylebox_override("panel", UiKit.tooltip_style())
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.add_child(collection._tooltip_panel(id))
+	_ui_root.add_child(_tip)
+	_tip.reset_size()
+
+
+func _place_tip(at: Vector2) -> void:
+	var vp := get_viewport().get_visible_rect().size
+	_tip.reset_size()
+	var p := at + Vector2(18, -_tip.size.y - 12)    # above-right of the mouse
+	if p.y < 8:
+		p.y = at.y + 24
+	p.x = clampf(p.x, 8, vp.x - _tip.size.x - 8)
+	_tip.position = p
 
 
 func _to_viewport(screen_pos: Vector2) -> Vector2:
@@ -915,17 +966,40 @@ func _tooltip_test(dir: String) -> void:
 	await get_tree().create_timer(0.3).timeout
 	await _shot(dir, "4d_tooltips")
 	row.queue_free()
-	var v: CardView = collection._views["2_spades"]
-	get_viewport().warp_mouse(v.get_global_rect().get_center() + Vector2(-6, 0))
+	# hover on the 3D tray: where the 2 of Spades is on screen -> the tray finds it -> the panel shows there
+	collection.scroll_to_card("2_spades")
+	await get_tree().create_timer(0.4).timeout
+	var vp_pos := collection_tray.card_screen_pos(world.camera, "2_spades")
+	var found := collection_tray.hovered_card(world.camera, vp_pos)
+	var screen_pos := vp_pos * float(view_container.stretch_shrink) + view_container.global_position
+	print("TOOLTIP tray hover at %s finds '%s'" % [screen_pos, found])
+	if found != "":
+		show_collection_tip(found)
+		_place_tip(screen_pos)
 	await get_tree().create_timer(0.2).timeout
-	get_viewport().warp_mouse(v.get_global_rect().get_center())
-	await get_tree().create_timer(1.6).timeout
-	var hov := get_viewport().gui_get_hovered_control()
-	print("TOOLTIP hovered %s, mouse %s, card rect %s, tooltip text '%s', builder ok %s, window focused %s" % [hov,
-			get_viewport().get_mouse_position(), v.get_global_rect(), v.get_tooltip(Vector2(5, 5)),
-			v._make_custom_tooltip("") != null, get_window().has_focus()])
 	await _shot(dir, "4e_tooltip_hover")
-	get_viewport().warp_mouse(Vector2(5, 700))
+	if is_instance_valid(_tip):
+		_tip.queue_free()
+	# a click through the tray buys a copy (cardboard), as a player's would
+	var cb0 := GameState.get_currency("cardboard")
+	var c0 := GameState.get_copies("2_spades")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = screen_pos
+	collection_tray.forward(click, world.camera, _to_viewport(screen_pos))
+	var up := click.duplicate()
+	up.pressed = false
+	collection_tray.forward(up, world.camera, _to_viewport(screen_pos))
+	await get_tree().create_timer(0.2).timeout
+	print("TOOLTIP click through the tray: 2 of Spades copies %d -> %d, cardboard %s -> %s" % [c0,
+			GameState.get_copies("2_spades"), cb0, GameState.get_currency("cardboard")])
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	var r0 := collection._row_index
+	collection_tray.forward(wheel, world.camera, _to_viewport(screen_pos))
+	print("TOOLTIP wheel through the tray: row %d -> %d" % [r0, collection._row_index])
 
 
 func _coin_test(dir: String) -> void:
@@ -1051,14 +1125,28 @@ func _dice_flow(dir: String, st: DiceStation) -> void:
 	await _shot(dir, "12_dice_layout")
 	var before := GameState.currencies.duplicate()
 	var cost := DiceMenu.ante_for(st.selection_counts())
+	var all_on := st._slots.all(func(sl): return sl.on)
 	st.press_button()                    # Roll
-	await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(0.1).timeout
+	print("DICE every die chosen %s -> tossed at once: %s" % [all_on, st._slots.all(func(sl): return not sl.die.freeze)])
+	await get_tree().create_timer(0.2).timeout
 	await _shot(dir, "14_rolling")
 	var cash_after_ante: float = GameState.currencies.cash
 	while st.rolling:
 		await get_tree().create_timer(0.1).timeout
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.2).timeout
+	await _shot(dir, "15_rolled_scores")
+	await get_tree().create_timer(1.2).timeout
 	await _shot(dir, "15_rolled_reset_button")
+	var totals: Array = st._labels.map(func(l): return l.text)
+	print("DICE scores merged into %s (total %d)" % [totals, st.last_total])
+	var layer: Node3D = st.label_layer(st._base)
+	st.leave_focus()
+	var hid := not layer.visible
+	await get_tree().create_timer(0.1).timeout
+	await _shot(dir, "15_backed_away_no_labels")
+	st.enter_focus()
+	print("DICE labels: hidden when backed away %s, back on re-engage %s" % [hid, layer.visible])
 	var tilts: Array = st._dice.map(func(d): return snappedf(d.read_top()[1], 0.01))
 	print("DICE values ", st.last_values, " total ", st.last_total, " flatness ", tilts)
 	print("DICE cost on the button %s ; spent: cash %s glass %s karma %s ; paid %s (total %d)" % [cost,
@@ -1082,6 +1170,11 @@ func _dice_flow(dir: String, st: DiceStation) -> void:
 	st.press_button()
 	await get_tree().create_timer(0.2).timeout
 	await _shot(dir, "15c_others_pocketed")
+	await get_tree().create_timer(0.5).timeout
+	var waiting := st._slots.filter(func(sl): return sl.on).all(func(sl): return sl.die.freeze)
+	await get_tree().create_timer(0.3).timeout
+	var tossed := st._slots.filter(func(sl): return sl.on).all(func(sl): return not sl.die.freeze)
+	print("DICE some chosen: still waiting at 0.7s %s, tossed by 1.0s %s" % [waiting, tossed])
 	while st.rolling:
 		await get_tree().create_timer(0.1).timeout
 	await get_tree().create_timer(0.3).timeout

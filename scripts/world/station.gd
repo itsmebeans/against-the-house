@@ -49,13 +49,39 @@ func focus_view() -> Dictionary:
 
 func enter_focus() -> void:
 	focused = true
+	_show_label_layers(true)
 	focus_changed.emit(true)
 
 
 func leave_focus() -> void:
 	if focused:
 		focused = false
+		_show_label_layers(false)
 		focus_changed.emit(false)
+
+
+## Game-wide rule: floating labels (dice scores, hand totals, costs...) only show in the close-up. They go
+## away when you step back and come back when you lean in again. Put such labels under a label layer.
+var _label_layers: Array[Node3D] = []
+
+
+func label_layer(parent: Node3D = null) -> Node3D:
+	var host: Node3D = parent if parent else self
+	for l in _label_layers:
+		if is_instance_valid(l) and l.get_parent() == host:
+			return l
+	var layer := Node3D.new()
+	layer.name = "Labels"
+	layer.visible = focused
+	host.add_child(layer)
+	_label_layers.append(layer)
+	return layer
+
+
+func _show_label_layers(v: bool) -> void:
+	for l in _label_layers:
+		if is_instance_valid(l):
+			l.visible = v
 
 
 func focus_hint() -> String:
@@ -109,7 +135,9 @@ func float_text(text: String, color := Color.WHITE, at := Vector3(0, 1.15, 0.2),
 	l.no_depth_test = true
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	l.position = at
-	add_child(l)
+	# a pop made in the close-up follows the label rule (gone when you step back); one made from a distance
+	# (results while you watch from the table) just shows
+	(label_layer() if focused else self).add_child(l)
 	var t := create_tween()
 	t.set_parallel(true)
 	t.tween_property(l, "position:y", at.y + 0.22 * scale_, 1.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)

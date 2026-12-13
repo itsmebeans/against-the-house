@@ -1,16 +1,19 @@
 class_name CollectionScreen
 extends Control
-## "Looking down": every card slot laid out on felt. Empty until discovered; dimmed until owned;
+## "Looking down": every card slot laid out in rows. Empty until discovered; dimmed until owned;
 ## gold pips show copies. Click a card to buy a copy with cardboard.
+## It's drawn into a texture on the felt of a 3D tray held in front of you (CollectionTray3D), so it has a
+## fixed size (SIZE_PX) and no background of its own; the tray forwards the mouse to it and shows the
+## hover panels on screen (tooltip_text is left empty here so none are drawn inside the texture).
 
 signal closed
 
-const TRAY_TEX := preload("res://art/ui/collection_tray.png")
-const PX := 3                       # the tray art is drawn at 3x, like the 3D view's pixels
-const TRAY := Vector2(407, 216) * PX
-const VISIBLE_ROWS := 4
-const ROW_H := 132.0                # 4 rows fill the felt between the header and the bottom frame
-const VIEW_POS := Vector2(36, 84)   # top-left of the row view inside the tray
+const PX := 3
+const TRAY := Vector2(407, 170) * PX     # the rendered area (keep in step with the 3D tray's felt)
+const SIZE_PX := TRAY
+const VISIBLE_ROWS := 3
+const ROW_H := 132.0                # 3 rows fill the felt below the header
+const VIEW_POS := Vector2(36, 84)   # top-left of the row view
 const VIEW_W := 1100.0
 const CARD := Vector2(72, 100)
 const ROW_ICON := 40
@@ -28,24 +31,16 @@ var _scroll_tween: Tween
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	size = SIZE_PX
 	mouse_filter = Control.MOUSE_FILTER_STOP
-
-	# the felt tray (rendered in Blender: tools/blender/render_ui.py), centred, a little below the top bar
-	var tray := TextureRect.new()
-	tray.texture = TRAY_TEX
-	tray.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	tray.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tray.stretch_mode = TextureRect.STRETCH_SCALE
-	tray.custom_minimum_size = TRAY
-	UiKit.anchor(tray, 0.5, 0.5, Vector2(-TRAY.x / 2, -TRAY.y / 2 + 27))
+	var tray := Control.new()
 	tray.size = TRAY
 	tray.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(tray)
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 20)
-	head.position = Vector2(40, 32)
+	head.position = Vector2(40, 22)
 	head.size = Vector2(TRAY.x - 80, 44)
 	tray.add_child(head)
 	head.add_child(UiKit.label("CARD COLLECTION", 24, UiKit.GOLD))
@@ -198,7 +193,7 @@ func _refresh_suit_icons() -> void:
 		var ic: TextureRect = _suit_icons[suit]
 		ic.texture = load("res://art/icons/suits/%s.png" % suit) if known else UiKit.UNKNOWN_ICON
 		ic.modulate = Data.suit_color(suit).lightened(0.15) if known else UiKit.DIM
-		ic.tooltip_text = suit.capitalize() if known else "Undiscovered suit"
+		ic.tooltip_text = ""
 		ic.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
@@ -213,7 +208,16 @@ func _refresh_card(id: String) -> void:
 	elif GameState.is_discovered(id):
 		st = CardView.State.DIM
 	v.setup(id, st, n, true)
-	v.tooltip_text = _tooltip(id, st, n)
+	v.tooltip_text = ""   # the tray shows hover panels on screen (CollectionTray3D / main.gd)
+
+
+## The card under a point of this screen (the tray forwards the mouse), or "".
+func card_at(p: Vector2) -> String:
+	for id in _views:
+		var v: CardView = _views[id]
+		if v.is_visible_in_tree() and v.get_global_rect().has_point(p) and _strip.get_parent().get_global_rect().has_point(p):
+			return id
+	return ""
 
 
 func _tooltip(id: String, st: CardView.State, _n: int) -> String:

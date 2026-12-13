@@ -92,7 +92,7 @@ func _hand_label(pos: Vector3) -> Label3D:
 	l.no_depth_test = true
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	l.position = FELT_POS + pos
-	add_child(l)
+	label_layer().add_child(l)   # only shown in the close-up
 	return l
 
 

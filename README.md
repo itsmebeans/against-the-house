@@ -42,7 +42,7 @@ The pixelated look comes from rendering 3D at 1/3 resolution (`stretch_shrink` o
 
 ### UI art from Blender
 
-`tools/blender/render_ui.py` renders the Collection's felt tray, scroll rail and slider into `art/ui/*.png`.
+`tools/blender/render_ui.py` renders the Collection's scroll rail and slider (and the old 2D felt tray, no longer used) into `art/ui/*.png`.
 They're small (1 Blender unit = 1 pixel) and the game draws them at 3x with nearest filtering, matching the 3D view's pixel size.
 If you change their sizes, keep `TRAY` / `TRACK` / `THUMB` in step with `collection.gd` and `row_scroll_bar.gd`.
 
@@ -93,6 +93,15 @@ Your first card of a suit, pulled from a pack, plays a scene in the pack opening
 - Suits with no `new_suit_<suit>` row have no scene yet. That's the Minor suits.
 - Play (DEBUG) skips them.
 
+### Card Collection
+
+Looking down (S) brings up a 3D tray: a mahogany-framed felt tray (`collection_tray.glb`, `build_props.py -- collection_tray`) that slides up in front of you.
+- The table's near edge stays at the top of the screen, and your cash sits in the gap between it and the tray.
+- The collection (`CollectionScreen`) is drawn into a texture on the tray's felt (`CollectionTray3D`, a SubViewport). The mouse is passed through to it, so clicking a card, the wheel, the scroll rail and Back work as before.
+- 3 rows show at once (was 4); the rail is 3 rows tall.
+- Hover panels are drawn on screen by `main.gd`, not inside the texture.
+- If you change the tray's size, keep `COLL_W` / `COLL_D` in `build_props.py` in step with `INNER` in `collection_tray.gd` and `TRAY` in `collection.gd`.
+
 ### Collection tooltips
 
 Hovering a card shows a framed felt panel, the same look as the trays. It's `art/ui/tooltip_panel.png` from `render_ui.py`, drawn by `UiKit.tooltip_style()` as a 9-slice.
@@ -108,7 +117,7 @@ Hovering a card shows a framed felt panel, the same look as the trays. It's `art
   - Gold: levels you've reached. A gold `?` is a copy you haven't collected yet.
   - The value in effect now is the brightest; levels already passed are dimmed.
 - What it modifies comes from the Card Modifiers tab's **tooltip label** column, for quick edits. Cards with no modifier row show their Cards-tab `effect_summary` instead (a 6 shows how many dice it gives you).
-- Built in `CollectionScreen._tooltip_panel()`. `CardView.tooltip_builder` hands it to Godot's tooltip.
+- Built in `CollectionScreen._tooltip_panel()`; `main.gd` shows it beside the mouse when it's over a card on the tray.
 - Re-render only the tooltip art: `blender --background --factory-startup --python tools/blender/render_ui.py -- tooltip`. It also takes `tray` and `scroll`.
 
 ### Colours
@@ -211,14 +220,21 @@ It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that pr
 
 - Click the station (or Space) to lean in. Every die you own is laid out in the tray: rows of 8 in suit order (Hearts, Spades, Diamonds, Clubs, then Cups, Swords, Pentacles, Wands), the d20 last.
 - Click a die to choose it or put it back: chosen dice sit on a gold plate, as in Bones. The choice is saved (`dice_selection` flag, counts per suit).
-- The Roll button (bottom middle, or Space) shows what the roll costs. Pressing it drops the unchosen dice into your pocket (off the bottom of the screen) and tosses the chosen ones.
+- The Roll button (bottom middle, or Space) shows what the roll costs. Pressing it drops the unchosen dice into your pocket (off the bottom of the screen), waits half a second, then tosses the chosen ones. If every die is chosen they're tossed at once.
+- When they stop, each die shows its score. Half a second later the scores fly to the middle of the tray and become one big number, the roll's total. It stays until Reset.
 - When they've stopped and paid out, the button reads Reset. Rolled dice glide back to their places in one smooth hop; the others come back up out of your pocket and settle.
 - `DiceMenu` is no longer shown; its static helpers (`available`, `ante_for`, `KINDS`) are still used.
 - Test: `godot --path . -- --dicetest=<folder> [--rolls=N]` (Play (DEBUG) with every die). It checks the cost on the button against what's spent and the payout on every roll.
-- Every dice tray's frame uses `tray_wood.png`, a darker brown than the table so it stands out.
+- Every dice tray's frame uses `tray_wood.png`, mahogany (a deep red-brown) so it stands out from the table.
 - Dice per suit = copies of that suit's 6 (max 4); the d20 comes with Judgement. The station unlocks with your first 6 (`rank:6` in the Games tab).
 - Ante: `ante_basic` cash per basic die, `ante_minor` of the matching resource per Minor die (Cups = glass, Swords = steel, Pentacles = blood, Wands = karma), `ante_d20` for the d20. Payout = total x `payout_mult`.
 - Dice roll on their own physics layer (2), so they and the tray walls never block clicks.
+
+### Floating labels (all games)
+
+Score labels, hand totals, cost tags and pops made in a close-up only show while you're leaned in. They go away when you step back and come back when you lean in again.
+- Put such a Label3D under `Station.label_layer()` (or `label_layer(node)` for a game hosted inside a station, like Bones). `float_text()` does this on its own while focused.
+- Words printed on the felt (21's "BLACKJACK PAYS 3 TO 2") aren't labels in this sense and stay.
 - The d6 face layout and d20 numbering come from `tools/blender/build_props.py`, which also writes `art/models/d20_faces.json` (face normals for reading the top face).
 - Changing dice colours: edit `DICE` in `tools/make_textures.py` and `DICE_COLORS` in `scripts/autoload/data.gd` (the menu icons).
 
@@ -246,5 +262,5 @@ It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that pr
 - The lever with the red bulb cashes out: it comes down, the wheels spin and cascade to 00000, and it slowly rises again. The wheels and the lever finish together (1.8 s); the bulb stays lit until then.
 - With fewer than two dice he says the `bones_one_die` line, every time.
 - An open bank is paid out if the table is rebuilt (e.g. a new game unlocks).
-- Art: `python tools/make_textures.py counter` (pewter, digit strip, darker tray wood), then `blender ... build_props.py -- bones_counter`. The 5 digit wheels are built in Godot (`tally_counter.gd`) so they can spin. Keep the sizes in step between the two.
+- Art: `python tools/make_textures.py counter` (pewter, digit strip, mahogany tray wood), then `blender ... build_props.py -- bones_counter`. The 5 digit wheels are built in Godot (`tally_counter.gd`) so they can spin. Keep the sizes in step between the two.
 - Test: `godot --path . -- --bonestest=<folder>` (Play (DEBUG) start, never saves). It checks the bank and cash after every roll and prints the mismatches.

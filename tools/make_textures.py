@@ -335,13 +335,15 @@ def tray_felt():
 
 
 def tray_wood():
-    """The dice trays' frame: the table's planks, a darker brown so the tray stands out on the table."""
+    """The dice trays' frame: the table's planks re-coloured as mahogany (deep red-brown), so the tray
+    stands out against the table's orange-brown."""
     im = Image.open(os.path.join(OUT, "wood_planks.png")).convert("RGB")
     px = im.load()
     for y in range(im.height):
         for x in range(im.width):
             r, g, b = px[x, y]
-            px[x, y] = (clamp(r * 0.7), clamp(g * 0.64), clamp(b * 0.62))
+            lum = (r * 0.3 + g * 0.59 + b * 0.11) / 70.0          # the grain's light and dark, ~1 on average
+            px[x, y] = (clamp(112 * lum), clamp(38 * lum), clamp(30 * lum))
     return im
 
 
