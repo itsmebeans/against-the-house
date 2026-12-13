@@ -1,0 +1,18 @@
+# Godot 4
+.godot/
+/android/
+*.tmp
+export_presets.cfg.bak
+/builds/
+
+# Blender backups
+*.blend1
+*.blend2
+
+# Office lock files
+~$*.xlsx
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
