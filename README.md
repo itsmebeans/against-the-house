@@ -67,7 +67,7 @@ If you change their sizes, keep `TRAY` / `TRACK` / `THUMB` in step with `collect
 
 Game-wide rule: a win pays only the winnings; the ante isn't returned.
 - A game gives the ante back only if `returns_ante` is 1 in Game Stats. Check it in code with `GameState.returns_ante(game)`.
-- For 21 that means a 1:1 win nets $0 and a push loses the wager, unless `twenty_one` `returns_ante` is 1.
+- 21 is the exception: `returns_ante` is 1, so wins and pushes give the wager back (normal Blackjack).
 
 ### Off-screen play
 

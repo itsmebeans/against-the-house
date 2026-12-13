@@ -659,13 +659,14 @@ func _twenty_one_test(dir: String) -> void:
 			var two21: bool = st._player.size() == 2 and pv == 21
 			var d21: bool = st._dealer.size() == 2 and dv == 21
 			var expect := 0.0
-			# winnings only: the wager never comes back (returns_ante 0)
-			if two21 and d21: expect = -st.wager
-			elif two21: expect = st.wager * 1.5 - st.wager
+			# the wager comes back on wins and pushes only if 21's returns_ante is set
+			var stake: float = st.wager if GameState.returns_ante("twenty_one") else 0.0
+			if two21 and d21: expect = -st.wager + stake
+			elif two21: expect = st.wager * 1.5 - st.wager + stake
 			elif d21: expect = -st.wager
 			elif pv > 21: expect = -st.wager
-			elif dv > 21 or pv > dv: expect = 0.0
-			elif pv == dv: expect = -st.wager
+			elif dv > 21 or pv > dv: expect = st.wager - st.wager + stake
+			elif pv == dv: expect = -st.wager + stake
 			else: expect = -st.wager
 			if not is_equal_approx(net, expect) or (st._dealer.size() > 2 and TwentyOneStation.hand_value(st._dealer.slice(0, -1))[0] >= 17):
 				bad += 1

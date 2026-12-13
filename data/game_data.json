@@ -2056,8 +2056,8 @@
   {
    "game": "twenty_one",
    "stat": "returns_ante",
-   "value": 0,
-   "notes": "1 = a win also gives the ante back. Game-wide rule: 0 (winnings only) unless set here"
+   "value": 1,
+   "notes": "1 = wins and pushes give the wager back (normal Blackjack). Exception to the winnings-only rule"
   }
  ],
  "dialogue": [
