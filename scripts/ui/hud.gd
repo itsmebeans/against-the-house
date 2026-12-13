@@ -4,8 +4,7 @@ extends Control
 
 signal step_requested(dir: int)
 signal jump_requested(index: int)
-signal shop_requested
-signal collection_requested
+signal nav_requested(dir: String)   # the up / down arrow buttons: same as W / S
 
 const HOLD_TIME := 0.35
 
@@ -24,7 +23,10 @@ var _jump_menu: PanelContainer
 var _hold_dir := 0
 var _hold_t := 0.0
 var _hold_opened := false
-var _top_right: HBoxContainer
+var _nav_up: Button
+var _nav_down: Button
+## main.gd's nav_state(): {up: bool, down: bool} - which of the up / down arrows apply right now.
+var nav_state_func: Callable
 
 
 func _ready() -> void:
@@ -32,7 +34,6 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_currencies()
 	_build_goal()
-	_build_view_buttons()
 	_build_station_panel()
 	_build_arrows()
 	GameState.currency_changed.connect(func(_i, _v): _refresh_currencies())
@@ -41,6 +42,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if nav_state_func.is_valid() and _nav_up:
+		var st: Dictionary = nav_state_func.call()
+		_nav_up.visible = st.up
+		_nav_down.visible = st.down
 	if _hold_dir != 0 and not _hold_opened:
 		_hold_t += delta
 		if _hold_t >= HOLD_TIME:
@@ -93,15 +98,6 @@ func _build_goal() -> void:
 	box.add_child(_goal_bar)
 
 
-func _build_view_buttons() -> void:
-	_top_right = HBoxContainer.new()
-	UiKit.anchor(_top_right, 1.0, 0.0, Vector2(-14, 12), Control.GROW_DIRECTION_BEGIN)
-	_top_right.add_theme_constant_override("separation", 8)
-	add_child(_top_right)
-	_top_right.add_child(UiKit.button("Pack Shop  [W]", func(): shop_requested.emit()))
-	_top_right.add_child(UiKit.button("Cards  [S]", func(): collection_requested.emit()))
-
-
 func _build_station_panel() -> void:
 	_station_panel = PanelContainer.new()
 	UiKit.anchor(_station_panel, 0.0, 1.0, Vector2(14, -14), Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
@@ -136,6 +132,35 @@ func _build_arrows() -> void:
 		b.button_up.connect(_on_arrow_up.bind(dir))
 		add_child(b)
 		_arrows.append(b)
+	# up (W): lean in to the game / back from the Collection; down (S): step back / look down at the Collection
+	for d in ["up", "down"]:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(110, 40)
+		# the side arrows' ">" turned to point up / down, so all four match
+		var glyph := Label.new()
+		glyph.text = ">"
+		glyph.add_theme_font_size_override("font_size", 34)
+		glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		glyph.size = Vector2(40, 40)
+		glyph.position = Vector2(35, 0)
+		glyph.pivot_offset = Vector2(20, 20)
+		glyph.rotation = -PI / 2 if d == "up" else PI / 2
+		glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(glyph)
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.focus_mode = Control.FOCUS_NONE
+		if d == "up":
+			UiKit.anchor(b, 0.5, 0.0, Vector2(0, 58), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_END)
+		else:
+			UiKit.anchor(b, 0.5, 1.0, Vector2(0, -12), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+		b.pressed.connect(func(): nav_requested.emit(d))
+		b.visible = false
+		add_child(b)
+		if d == "up":
+			_nav_up = b
+		else:
+			_nav_down = b
 
 
 # ------------------------------------------------------------------ refresh

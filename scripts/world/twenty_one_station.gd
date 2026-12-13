@@ -123,12 +123,6 @@ func focus_input(ev: InputEvent) -> bool:
 			if phase == Phase.PLAYER:
 				stay()
 			return true
-		KEY_UP, KEY_RIGHT:
-			_change_wager(1)
-			return true
-		KEY_DOWN, KEY_LEFT:
-			_change_wager(-1)
-			return true
 	return false
 
 
@@ -141,11 +135,11 @@ func focus_view() -> Dictionary:
 
 
 func focus_hint() -> String:
-	return "Space: deal / hit   Enter: stay   arrows: wager   Esc: step back"
+	return "Space: deal / hit   Enter: stay   - / +: wager   S: step back"
 
 
 func action_hint() -> String:
-	return "Click the table or press Space to sit down"
+	return "Click the table, W or Space to sit down"
 
 
 # ------------------------------------------------------------------ the hand

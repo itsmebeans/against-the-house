@@ -235,7 +235,7 @@ func _build_ui() -> void:
 func _dice_panel() -> Control:
 	_roll_button = Button.new()
 	_roll_button.custom_minimum_size = Vector2(240, 64)
-	UiKit.anchor(_roll_button, 0.5, 1.0, Vector2(0, -24), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	UiKit.anchor(_roll_button, 0.5, 1.0, Vector2(0, -70), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	_roll_button.pressed.connect(press_button)
 	_roll_button.focus_mode = Control.FOCUS_NONE
 	var h := HBoxContainer.new()
@@ -368,14 +368,14 @@ func focus_hint() -> String:
 	if variant == "bones":
 		return ""   # Bones has no panel
 	if variants().size() > 1:
-		return "Click dice to choose them  -  Roll / Reset (Space)  -  < >: switch game  -  Esc: step back"
-	return "Click dice to choose them  -  Roll / Reset (Space)  -  Esc: step back"
+		return "Click dice to choose them  -  Roll / Reset (Space)  -  A / D: switch game  -  S: step back"
+	return "Click dice to choose them  -  Roll / Reset (Space)  -  S: step back"
 
 
 func action_hint() -> String:
 	if variant == "bones":
-		return "Click the table or press Space to play Bones"
-	return "Click the tray or press Space to lean in"
+		return "Click the table, W or Space to play Bones"
+	return "Click the tray, W or Space to lean in"
 
 
 # ------------------------------------------------------------------ the layout

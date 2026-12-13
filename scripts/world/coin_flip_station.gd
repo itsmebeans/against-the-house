@@ -135,11 +135,11 @@ func on_action() -> void:
 
 
 func action_hint() -> String:
-	return "Click the table or press Space to lean in"
+	return "Click the table, W or Space to lean in"
 
 
 func focus_hint() -> String:
-	return "Click the coin or press Space to flip  -  Esc to step back"
+	return "Click the coin or press Space to flip  -  S to step back"
 
 
 func focus_view() -> Dictionary:

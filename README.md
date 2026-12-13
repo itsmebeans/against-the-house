@@ -10,11 +10,14 @@ Open the folder in Godot 4.7 and press F5 (or run `C:\Godot\Godot_v4.7.2-stable_
 
 | Key | Action |
 |---|---|
-| A / D (or ← →) | Slide to the next game. Click the side arrows for the same; hold them to pick any game in that direction. |
-| W / ↑ | Look up at the man (Pack Shop) |
-| S / ↓ | Look down (Card Collection) |
-| Space / E | Play the game in front of you (or click it) |
-| Esc | Back to the table / skip the intro |
+| A / D (or ← →) | At the table: slide to the next game (hold the side arrows to pick any game that way). In a game: the game's own left / right (e.g. Dice's variants). |
+| W / ↑ | At the table: lean in to the game in front of you. From the Collection: back to the table. In a game: nothing. |
+| S / ↓ | At the table: look down at the Card Collection. In a game or the Pack Shop: step back to the table. |
+| Click the man | The Pack Shop. Only while standing at the table; he glows gold when you hover him then. |
+| Space / E | The main interact: lean in / flip / roll / deal (or click the game) |
+| Esc | Back to the table; at the table, the pause menu |
+
+Every direction has an on-screen arrow too: `<` `>` at the sides, `^` at the top, `v` at the bottom. An arrow only shows when its key does something, so the game plays on keyboard only, mouse only, or both. Keys and arrows go through one function, `main.gd` `nav()`; `nav_state()` says which arrows show.
 | F1 | Debug panel (debug builds only): free cash, all cards, unlock games, wipe save |
 | F5 | Reload spreadsheet data while running (debug builds) |
 
@@ -98,9 +101,11 @@ Your first card of a suit, pulled from a pack, plays a scene in the pack opening
 Looking down (S) brings up a 3D tray: a mahogany-framed felt tray (`collection_tray.glb`, `build_props.py -- collection_tray`) that slides up in front of you.
 - The table's near edge stays at the top of the screen, and your cash sits in the gap between it and the tray.
 - The collection (`CollectionScreen`) is drawn into a texture on the tray's felt (`CollectionTray3D`, a SubViewport). The mouse is passed through to it, so clicking a card, the wheel, the scroll rail and Back work as before.
-- 3 rows show at once (was 4); the rail is 3 rows tall. There's no header or Back button on the felt: the card grid fills it, and W / S leave like everywhere else.
+- 3 rows show at once (was 4); the rail is 3 rows tall. There's no header or Back button on the felt: the card grid fills it, and W / ↑ (or the top arrow) goes back to the table.
 - The felt texture is drawn unshaded, just under the bloom threshold, so white cards don't get a glow halo.
-- In the cutscenes, his lines keep off the tray (`_scene_busy_rects`).
+- In the cutscenes, his lines keep off the tray (`_scene_busy_rects`). While a cutscene has the tray, there are no hover panels and no input.
+- When a cutscene gives you a card: the card goes in, then 1s later the cursor is put on it and its hover panel shows; 1s after that you have control. The panel stays until you move the mouse off the card (`_added_in_collection`, `_force_card_hover`).
+- Test the controls: `godot --path . -- --navtest=<folder>` (key presses and arrow buttons through every view, his glow, the shop only from the table).
 - Hover panels are drawn on screen by `main.gd`, not inside the texture.
 - If you change the tray's size, keep `COLL_W` / `COLL_D` in `build_props.py` in step with `INNER` in `collection_tray.gd` and `TRAY` in `collection.gd`.
 

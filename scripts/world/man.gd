@@ -1,13 +1,27 @@
 class_name Man
 extends Node3D
 ## The man across the table. He drifts along to stay opposite the player and breathes slowly.
-## Click him to open the Pack Shop.
+## Click him to open the Pack Shop (only while you're standing at the table; he glows gold when hovered then).
 
 const Z := -1.08
 
 var target_x := 0.0
 var model: Node3D
 var _t := 0.0
+var _glow: ShaderMaterial
+var _glow_on := false
+var _glow_tween: Tween
+
+const GLOW_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back;
+uniform float strength = 0.0;
+void fragment() {
+	// a rim of gold light round his edges, faint across the middle
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	ALBEDO = vec3(1.0, 0.7, 0.2) * (0.03 + rim * 0.75) * strength;
+}
+"""
 
 
 func _ready() -> void:
@@ -15,6 +29,30 @@ func _ready() -> void:
 	add_child(model)
 	Props.add_click_box(self, Vector3(0.7, 1.1, 0.5), Vector3(0, 1.45, 0))
 	position = Vector3(0, 0, Z)
+	var sh := Shader.new()
+	sh.code = GLOW_SHADER
+	_glow = ShaderMaterial.new()
+	_glow.shader = sh
+	_glow.set_shader_parameter("strength", 0.0)
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_overlay = _glow
+
+
+## A golden glow round him: "you can click me" (main.gd turns it on while he's hovered at the table).
+func set_highlight(on: bool) -> void:
+	if on == _glow_on:
+		return
+	_glow_on = on
+	if _glow_tween:
+		_glow_tween.kill()
+	_glow_tween = create_tween()
+	var from := float(_glow.get_shader_parameter("strength"))
+	_glow_tween.tween_method(func(v: float): _glow.set_shader_parameter("strength", v), from,
+			1.0 if on else 0.0, 0.15 if on else 0.25)
+
+
+func is_highlighted() -> bool:
+	return _glow_on
 
 
 func _process(delta: float) -> void:

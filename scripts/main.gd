@@ -18,6 +18,9 @@ var collection_tray: CollectionTray3D   # the 3D tray the collection is drawn on
 var _tip: PanelContainer                # the Collection's hover panel, on screen
 var _tip_id := ""
 var _tip_t := 0.0
+var _tray_locked := false
+var forced_hover_card := ""
+var hover_pos_override := Vector2(-1, -1)   # tests: where the "mouse" is for hover checks               # a cutscene has the Collection tray: no hover panels, no input
 var shop: PackShop
 var bubble: SpeechBubble
 var debug_panel: DebugPanel
@@ -52,6 +55,8 @@ func _ready() -> void:
 	var shots := _cmd_arg("shots")
 	if shots != "":
 		_run_screenshot_test(shots)
+	elif _cmd_arg("navtest") != "":
+		_run_nav_test(_cmd_arg("navtest"))
 	elif _cmd_arg("dicetest") != "":
 		_run_dice_test(_cmd_arg("dicetest"))
 	elif _cmd_arg("bonestest") != "":
@@ -121,9 +126,9 @@ func _build_ui() -> void:
 	hud.world = world
 	_ui_root.add_child(hud)
 	hud.step_requested.connect(func(d): if mode == Mode.TABLE: world.step(d))
+	hud.nav_requested.connect(nav)
+	hud.nav_state_func = nav_state
 	hud.jump_requested.connect(_jump_to)
-	hud.shop_requested.connect(func(): _toggle(Mode.SHOP))
-	hud.collection_requested.connect(func(): _toggle(Mode.COLLECTION))
 
 	collection_tray = CollectionTray3D.new()
 	world.rig.add_child(collection_tray)
@@ -300,6 +305,8 @@ func _input(ev: InputEvent) -> void:
 # ------------------------------------------------------------------ input
 func _unhandled_input(ev: InputEvent) -> void:
 	# the Collection tray: the mouse goes through to the cards drawn on it
+	if _tray_locked:
+		return   # a cutscene is using the Collection tray
 	if mode == Mode.COLLECTION and ev is InputEventMouse:
 		if collection_tray.forward(ev, world.camera, _to_viewport(ev.position)):
 			get_viewport().set_input_as_handled()
@@ -313,14 +320,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if shop.visible and shop.is_opening():
 		return
-	if ev.is_action_pressed("move_left") and mode == Mode.TABLE:
-		world.step(-1)
-	elif ev.is_action_pressed("move_right") and mode == Mode.TABLE:
-		world.step(1)
+	if ev.is_action_pressed("move_left"):
+		nav("left")
+	elif ev.is_action_pressed("move_right"):
+		nav("right")
 	elif ev.is_action_pressed("look_up"):
-		_set_mode(Mode.TABLE if mode == Mode.COLLECTION else Mode.SHOP)
+		nav("up")
 	elif ev.is_action_pressed("look_down"):
-		_set_mode(Mode.TABLE if mode == Mode.SHOP else Mode.COLLECTION)
+		nav("down")
 	elif ev.is_action_pressed("back") and mode != Mode.TABLE:
 		_set_mode(Mode.TABLE)
 	elif ev.is_action_pressed("back") and mode == Mode.TABLE and not world.moving:
@@ -333,6 +340,64 @@ func _unhandled_input(ev: InputEvent) -> void:
 		_click_world(ev.position)
 
 
+## The one place directions are handled: W A S D, the arrow keys and the on-screen arrow buttons all
+## come here, so the game plays the same on keyboard, mouse or both.
+##   At the table:   left / right = next game, up = lean in to this game, down = look down at the Collection.
+##   In a game:      down = step back (up does nothing; left / right are the game's, e.g. Dice's variants).
+##   Collection:     up = back to the table.     Pack Shop (click the man to open it): down = back.
+func nav(dir: String) -> void:
+	if _tray_locked or bubble.is_blocking():
+		return
+	match mode:
+		Mode.TABLE:
+			if world.moving and dir != "left" and dir != "right":
+				return
+			match dir:
+				"left":
+					world.step(-1)
+				"right":
+					world.step(1)
+				"up":
+					var s := world.current_station()
+					if can_lean_in(s):
+						s.enter_focus()
+				"down":
+					_set_mode(Mode.COLLECTION)
+		Mode.FOCUS:
+			var s := world.current_station()
+			if dir == "down" and s and s.can_leave_focus():
+				s.leave_focus()
+		Mode.COLLECTION:
+			if dir == "up":
+				_set_mode(Mode.TABLE)
+		Mode.SHOP:
+			if dir == "down" and not shop.is_opening():
+				_set_mode(Mode.TABLE)
+
+
+func can_lean_in(s: Station) -> bool:
+	return s != null and not s.focus_view().is_empty()
+
+
+## Which of the up / down arrow buttons apply right now (the HUD asks every frame).
+func nav_state() -> Dictionary:
+	var up := false
+	var down := false
+	if not _tray_locked:
+		match mode:
+			Mode.TABLE:
+				up = can_lean_in(world.current_station()) and not world.moving
+				down = not world.moving
+			Mode.FOCUS:
+				var s := world.current_station()
+				down = s != null and s.can_leave_focus()
+			Mode.COLLECTION:
+				up = true
+			Mode.SHOP:
+				down = true
+	return {"up": up, "down": down}
+
+
 ## Input while a station has the camera (e.g. looking down into the dice tray).
 func _focus_input(ev: InputEvent) -> void:
 	var s := world.current_station()
@@ -341,7 +406,9 @@ func _focus_input(ev: InputEvent) -> void:
 		return
 	if s.focus_input(ev):
 		return
-	if ev.is_action_pressed("back") or ev.is_action_pressed("look_up") or ev.is_action_pressed("look_down"):
+	if ev.is_action_pressed("look_down") or ev.is_action_pressed("look_up"):
+		nav("down" if ev.is_action_pressed("look_down") else "up")
+	elif ev.is_action_pressed("back"):
 		if s.can_leave_focus():
 			s.leave_focus()
 	elif ev.is_action_pressed("action"):
@@ -381,29 +448,38 @@ func _on_station_focus(active: bool, s: Station) -> void:
 
 
 func _click_world(screen_pos: Vector2) -> void:
-	if mode != Mode.TABLE and mode != Mode.SHOP:
+	if mode != Mode.TABLE:
 		return
 	var hit := world.pick(_to_viewport(screen_pos))
 	if hit.is_empty():
 		return
 	var owner_node: Node = hit.owner
 	if owner_node is Man:
-		_toggle(Mode.SHOP)
+		if not world.moving:
+			_set_mode(Mode.SHOP)   # the only way into the Pack Shop
 	elif owner_node is Station and mode == Mode.TABLE and owner_node == world.current_station():
 		(owner_node as Station).on_clicked(hit.collider)
 
 
 func _update_hover() -> void:
 	var shape := Input.CURSOR_ARROW
-	if mode in [Mode.TABLE, Mode.SHOP, Mode.FOCUS] and get_viewport().gui_get_hovered_control() == null:
-		var hit := world.pick(_to_viewport(get_viewport().get_mouse_position()))
-		if not hit.is_empty() and ((hit.owner is Man and mode != Mode.FOCUS) or hit.owner == world.current_station()):
-			shape = Input.CURSOR_POINTING_HAND
+	var on_man := false
+	if mode in [Mode.TABLE, Mode.FOCUS] and get_viewport().gui_get_hovered_control() == null and not bubble.is_blocking():
+		var mp := hover_pos_override if hover_pos_override.x >= 0 else get_viewport().get_mouse_position()
+		var hit := world.pick(_to_viewport(mp))
+		if not hit.is_empty():
+			# he can be clicked (the Pack Shop) only while you're standing at the table
+			on_man = hit.owner is Man and mode == Mode.TABLE and not world.moving
+			if on_man or hit.owner == world.current_station():
+				shape = Input.CURSOR_POINTING_HAND
+	world.man.set_highlight(on_man)
 	Input.set_default_cursor_shape(shape)
 
 
 ## The Collection's hover panel: shown on screen next to the mouse after a moment over a card.
 func _update_collection_tip(delta: float) -> void:
+	if _tray_locked:
+		return   # no hover panels while a cutscene has the tray (it may show one itself)
 	var id := ""
 	if mode == Mode.COLLECTION:
 		id = collection_tray.hovered_card(world.camera, _to_viewport(get_viewport().get_mouse_position()))
@@ -703,7 +779,10 @@ func _card_put_away() -> void:
 
 
 ## Opens the Collection on the card's row (or the very bottom), waits a second, then adds the card.
+## The card goes into the Collection. Then, a second later, the cursor is put on it and its hover panel
+## shows; a second after that you have control (the panel stays until you move the mouse off the card).
 func _added_in_collection(id: String, to_bottom: bool) -> void:
+	_tray_locked = true
 	_set_mode(Mode.COLLECTION)
 	hud.visible = true
 	await get_tree().create_timer(0.5).timeout
@@ -714,6 +793,22 @@ func _added_in_collection(id: String, to_bottom: bool) -> void:
 	await get_tree().create_timer(1.0).timeout
 	GameState.add_card(id)
 	collection.celebrate(id)
+	await get_tree().create_timer(1.0).timeout
+	_force_card_hover(id)
+	await get_tree().create_timer(1.0).timeout
+	_tray_locked = false
+
+
+## Puts the mouse on a card in the tray and shows its hover panel there.
+func _force_card_hover(id: String) -> void:
+	var vp_pos := collection_tray.card_screen_pos(world.camera, id)
+	var screen_pos := vp_pos * float(view_container.stretch_shrink) + view_container.global_position
+	get_viewport().warp_mouse(screen_pos)
+	_tip_id = id
+	_tip_t = 1.0
+	show_collection_tip(id)
+	_place_tip(screen_pos)
+	forced_hover_card = id   # for the tests
 
 
 var _intro_sway := false
@@ -953,6 +1048,14 @@ func _spades_test(dir: String) -> void:
 		await get_tree().process_frame
 	await get_tree().create_timer(0.7).timeout
 	await _shot(dir, "2s_d_added")
+	while forced_hover_card != "2_spades":
+		await get_tree().process_frame
+	await get_tree().create_timer(0.2).timeout
+	await _shot(dir, "2s_e_forced_hover")
+	print("FORCED hover on %s, panel shown %s" % [forced_hover_card, is_instance_valid(_tip)])
+	while _tray_locked:
+		await get_tree().process_frame
+	await get_tree().process_frame
 	print("SPADES copies %d -> %d, mode %s, playing %s, row %d" % [before, GameState.get_copies("2_spades"),
 			Mode.keys()[mode], GameState.playing, collection._row_index])
 	_set_mode(Mode.TABLE)
@@ -1222,6 +1325,78 @@ func _dice_flow(dir: String, st: DiceStation) -> void:
 
 
 ## Dice:  godot -- --dicetest=<folder> [--rolls=N]   (Play (DEBUG) start with every die, never saves)
+## Controls: real key presses (W A S D and arrows) and the on-screen arrow buttons through every view,
+## the man's glow and the Pack Shop only from the table.
+func _run_nav_test(dir: String) -> void:
+	GameState._nosave_arg = true
+	DirAccess.make_dir_recursive_absolute(dir)
+	_start_game(true)
+	GameState.saving_enabled = false
+	GameState.add_card("6_hearts")
+	await get_tree().create_timer(1.5).timeout
+	var where := func() -> String: return Mode.keys()[mode] + ("@%d" % world.current)
+	var log: Array = []
+	var press := func(key: Key) -> void:
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.pressed = true
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+		var u := e.duplicate()
+		u.pressed = false
+		Input.parse_input_event(u)
+		await get_tree().create_timer(1.0).timeout
+	var steps := [[KEY_S, "S"], [KEY_W, "W"], [KEY_DOWN, "Down"], [KEY_UP, "Up"], [KEY_D, "D"], [KEY_A, "A"],
+			[KEY_W, "W"], [KEY_W, "W again"], [KEY_S, "S"], [KEY_UP, "Up"], [KEY_DOWN, "Down"]]
+	for st in steps:
+		await press.call(st[0])
+		log.append("%s -> %s" % [st[1], where.call()])
+		if st[1] == "W" and mode == Mode.FOCUS:
+			await _shot(dir, "n2_leaned_in_down_arrow")
+		if st[1] == "S" and mode == Mode.COLLECTION:
+			await _shot(dir, "n1_collection_up_arrow")
+	print("NAV keys: ", "  |  ".join(log))
+	# the buttons do the same
+	log.clear()
+	for d in ["down", "up", "up", "down"]:
+		var b: Button = hud._nav_up if d == "up" else hud._nav_down
+		var shown := b.visible
+		if shown:
+			b.pressed.emit()
+		await get_tree().create_timer(1.0).timeout
+		log.append("%s button (shown %s) -> %s" % [d, shown, where.call()])
+	print("NAV buttons: ", "  |  ".join(log))
+	await _shot(dir, "n3_table_arrows")
+	# W never opens the shop; clicking the man does, only from the table
+	var man_pos := world.camera.unproject_position(world.man.head_position() + Vector3(0, -0.2, 0))
+	var screen_man := man_pos * float(view_container.stretch_shrink) + view_container.global_position
+	var hit := world.pick(man_pos)
+	print("NAV man under the cursor at the table: %s" % [not hit.is_empty() and hit.owner is Man])
+	hover_pos_override = screen_man
+	await get_tree().create_timer(0.4).timeout
+	var glow_table := world.man.is_highlighted()
+	await _shot(dir, "n4_man_glow")
+	hover_pos_override = Vector2(-1, -1)
+	await get_tree().create_timer(0.4).timeout
+	print("NAV man glows when hovered at the table %s, off when not %s" % [glow_table, not world.man.is_highlighted()])
+	_click_world(screen_man)
+	await get_tree().create_timer(1.2).timeout
+	var shop_from_table := mode == Mode.SHOP
+	await _shot(dir, "n5_shop")
+	await press.call(KEY_S)
+	var back_from_shop := mode == Mode.TABLE
+	await press.call(KEY_W)   # lean in, then try the man from the close-up
+	hover_pos_override = screen_man
+	await get_tree().create_timer(0.3).timeout
+	print("NAV man glows when hovered from a game: %s" % world.man.is_highlighted())
+	hover_pos_override = Vector2(-1, -1)
+	_click_world(screen_man)
+	await get_tree().create_timer(0.8).timeout
+	print("NAV shop by clicking him at the table %s, S back %s, click him in a game -> %s" % [shop_from_table,
+			back_from_shop, Mode.keys()[mode]])
+	get_tree().quit()
+
+
 func _run_dice_test(dir: String) -> void:
 	GameState._nosave_arg = true
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -1536,6 +1711,13 @@ func _intro_test(dir: String) -> void:
 	await _shot(dir, "0f_collection_bottom")
 	await get_tree().create_timer(0.8).timeout
 	await _shot(dir, "0g_fool_added")
+	while forced_hover_card != "major_00":
+		await get_tree().process_frame
+	await get_tree().create_timer(0.2).timeout
+	await _shot(dir, "0g2_forced_hover")
+	print("FORCED hover on %s, panel shown %s, tray locked %s" % [forced_hover_card, is_instance_valid(_tip), _tray_locked])
+	while _tray_locked:
+		await get_tree().process_frame
 	print("AFTER: owns Fool %s, row %d of %d, stations %d, mode %s" % [GameState.get_copies("major_00"),
 			collection._row_index, collection.max_row(), world.stations.size(), Mode.keys()[mode]])
 	_set_mode(Mode.TABLE)
