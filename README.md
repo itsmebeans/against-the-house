@@ -246,6 +246,8 @@ Score labels, hand totals, cost tags and pops made in a close-up only show while
 - A variant (Games tab: `variant_of` = the base game, e.g. Bones → `dice`) has no station of its own; it lives inside its base game's station.
 - Switch only in the close-up: the `<` / `>` buttons (or A / D, arrow keys). The current game's things fly off opposite the arrow and the next one's fly in from that side. The game names at the top show which one is active.
 - The table shows the last one used (the `dice_variant` flag, saved).
+- Switching away resets the game you leave: Dice lays its tray out again; Bones pays out an open bank, clears the tray and sets the counter to 0 with no animation (`BonesGame.tidy()`, `TallyCounter.snap_to_zero()`).
+- Automation rule for variants (none have automation yet, only Coin Flip does): an automated variant keeps playing in the background after you switch away, the way Coin Flip's automation does. It runs on any screen except the title, its results count, and nothing animates while it isn't being watched.
 - `DiceStation.variants()` lists the base game and its unlocked variants. A variant is a Node3D (e.g. `BonesGame`) that the station hosts; the one not in use is parked below the table, out of view and unclickable.
 
 ### Bones (Dice variant)
@@ -254,7 +256,7 @@ Score labels, hand totals, cost tags and pops made in a close-up only show while
 - No panels: the table explains the game. From the top of the view down:
   - **the counter** (`TallyCounter`, `bones_counter.glb`): a pewter tally counter that holds the bank;
   - **the tray** (`bones_tray.glb`);
-  - **a row of every die you own** (copies of each suit's 6, the Dice game's unlocks), in suit order, always centred.
+  - **a row with one die of each suit you have**, in suit order, always centred. Extra copies of a suit's 6 only add dice in the Dice game.
 - The camera leans over at an angle so the counter's window faces you.
 - Click two dice in the row to choose them; the chosen two are lifted onto gold plates, with their cost floating over them: `$3` (`ante_basic`) for a basic die, or 1 of its Minor currency (`ante_minor`, icon in the suit's colour) for a Minor die.
 - Clicking the tray is the only way to roll. The first roll of a run pays the buy-in (the Dice game's ante for those two dice).

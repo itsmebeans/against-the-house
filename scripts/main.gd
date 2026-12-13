@@ -1294,11 +1294,16 @@ func _run_bones_test(dir: String) -> void:
 	print("BONES one die again: talking %s, lines %d" % [bubble.is_talking(), bubble.lines_shown - shown])
 	bubble.stop()
 	GameState.debug = true
-	for id in ["6_spades", "6_hearts", "6_cups", "6_diamonds", "6_clubs", "6_wands"]:
+	for id in ["6_spades", "6_hearts", "6_cups", "6_cups", "6_diamonds", "6_clubs", "6_wands"]:
 		GameState.add_card(id)
 	await get_tree().create_timer(0.5).timeout
 	var b := st.bones
-	print("BONES row ", b._row.map(func(r): return r.kind), " chosen ", b.chosen_kinds())
+	var row_kinds: Array = b._row.map(func(r): return r.kind)
+	var uniq := {}
+	for k in row_kinds:
+		uniq[k] = true
+	print("BONES row ", row_kinds, " chosen ", b.chosen_kinds(), " - one per suit: %s (hearts dice %d, cups dice %d)" % [
+			uniq.size() == row_kinds.size(), DiceMenu.available("hearts"), DiceMenu.available("cups")])
 	b.choose(3)                          # swap one for the diamonds die
 	print("BONES after choosing #3: ", b.chosen_kinds(), " buy-in ", b.buy_in())
 	b.choose(5)                          # the Cups die: 1 Glass
@@ -1419,8 +1424,17 @@ func _run_bones_test(dir: String) -> void:
 	await get_tree().create_timer(2.0).timeout
 	print("BONES 30 rolls: %d mismatches, %d busts, %d payouts ($%.0f); counter %s for bank %d" % [bad, busts, runs,
 			paid_total, b.counter.shown(), int(b.bank)])
-	# leave with Bones active -> the table shows Bones; then back to Dice
-	b.payout()
+	# leave with Bones active -> the table shows Bones; then back to Dice, with a run still open
+	var tries := 0
+	while not (b.in_run and b.bank > 0.0) and tries < 20:
+		while b.counter.resetting or b.rolling:
+			await get_tree().process_frame
+		b.roll()
+		while b.rolling:
+			await get_tree().process_frame
+		tries += 1
+	var open_bank := b.bank
+	var cash_open: float = GameState.currencies.cash
 	st.leave_focus()
 	await get_tree().create_timer(1.0).timeout
 	await _shot(dir, "b9_table_bones")
@@ -1429,6 +1443,9 @@ func _run_bones_test(dir: String) -> void:
 	st.enter_focus()
 	await get_tree().create_timer(0.8).timeout
 	st.switch_variant(-1)
+	print("BONES switched away mid-run: bank $%.0f paid %s, in run %s, bank now %.0f, counter %s, bulb %s, dice in tray %d" % [
+			open_bank, is_equal_approx(GameState.currencies.cash, cash_open + open_bank), b.in_run, b.bank,
+			b.counter.shown(), b.counter.is_bulb_lit(), b._dice.size()])
 	await get_tree().create_timer(1.0).timeout
 	print("BONES back to: ", st.variant, "  bones parked y ", st.bones.position.y)
 	await _shot(dir, "b10_back_to_dice")

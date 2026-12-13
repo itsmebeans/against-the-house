@@ -189,6 +189,17 @@ func bust() -> void:
 		resetting = false)
 
 
+## Straight to 0 with the lever up and the bulb off, stopping anything in motion (the game is reset).
+func snap_to_zero() -> void:
+	for t in [_spin, _lever_t, _flash]:
+		if t:
+			t.kill()
+	lever.rotation.x = 0.0
+	show_value(0, false)
+	set_bulb(false)
+	resetting = false
+
+
 func is_lever_moving() -> bool:
 	return _lever_t != null and _lever_t.is_running()
 

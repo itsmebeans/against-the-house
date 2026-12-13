@@ -101,10 +101,11 @@ func _box(body: StaticBody3D, size: Vector3, pos: Vector3) -> CollisionShape3D:
 
 # ------------------------------------------------------------------ the row of dice
 ## Every d6 you own, in suit order, centred under the tray.
+## One die of each suit you have (copies of a suit's 6 add dice in the Dice game, not here).
 static func owned_kinds() -> Array:
 	var out: Array = []
 	for k in DiceMenu.KINDS:
-		for i in DiceMenu.available(k):
+		if DiceMenu.available(k) > 0:
 			out.append(k)
 	return out
 
@@ -387,11 +388,21 @@ func _clear_dice() -> void:
 	_labels.clear()
 
 
-## Leaving Bones (switching variant): the dice come out of the tray. A run in progress is kept.
+## Leaving Bones (switching variant): the game starts fresh. A bank still open is paid out (it's yours),
+## the dice come out of the tray and the counter goes straight to 0, no animation.
 func tidy() -> void:
-	if not rolling:
-		_clear_dice()
-		_show_choice()
+	if rolling:
+		return
+	if in_run:
+		payout(false)
+	in_run = false
+	bank = 0.0
+	last_values = []
+	last_result = ""
+	_clear_dice()
+	counter.snap_to_zero()
+	_show_choice()
+	changed.emit()
 
 
 static func _money(v: float) -> String:
