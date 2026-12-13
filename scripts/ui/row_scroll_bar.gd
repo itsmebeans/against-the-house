@@ -6,7 +6,7 @@ extends Control
 signal index_requested(index: int)
 
 const PX := 3
-const SIZE := Vector2(10, 132) * PX   # 3 rows tall (render_ui.py TRACK)
+const SIZE := Vector2(10, 154) * PX   # 3 rows tall (render_ui.py TRACK)
 const THUMB := Vector2(10, 18) * PX
 const CAP := 4 * PX            # brass caps at each end of the rail
 

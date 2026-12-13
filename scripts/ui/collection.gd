@@ -12,17 +12,15 @@ const PX := 3
 const TRAY := Vector2(407, 170) * PX     # the rendered area (keep in step with the 3D tray's felt)
 const SIZE_PX := TRAY
 const VISIBLE_ROWS := 3
-const ROW_H := 132.0                # 3 rows fill the felt below the header
-const VIEW_POS := Vector2(36, 84)   # top-left of the row view
-const VIEW_W := 1100.0
-const CARD := Vector2(72, 100)
+const ROW_H := 154.0                # 3 rows fill the felt (no header: W / S to leave, like the rest)
+const VIEW_POS := Vector2(24, 24)   # top-left of the row view
+const VIEW_W := 1120.0
+const CARD := Vector2(78, 108)
 const ROW_ICON := 40
-const CARD_GAP := 8
+const CARD_GAP := 4
 
 var _views: Dictionary = {}   # card_id -> CardView
 var _suit_icons: Dictionary = {}   # suit -> TextureRect at the start of its row
-var _count_label: Label
-var _hint: Label
 var _strip: Control           # all rows stacked; moved up/down one row at a time
 var _row_count := 0
 var _row_index := 0
@@ -37,19 +35,6 @@ func _ready() -> void:
 	tray.size = TRAY
 	tray.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(tray)
-
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 20)
-	head.position = Vector2(40, 22)
-	head.size = Vector2(TRAY.x - 80, 44)
-	tray.add_child(head)
-	head.add_child(UiKit.label("CARD COLLECTION", 24, UiKit.GOLD))
-	_count_label = UiKit.label("", 16, UiKit.DIM)
-	head.add_child(_count_label)
-	_hint = UiKit.label("", 14, UiKit.DIM)
-	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_hint)
-	head.add_child(UiKit.button("Back  [W]", func(): closed.emit()))
 
 	# the row view: clips to exactly VISIBLE_ROWS rows; each row has room for the pop and the pips
 	var view := Control.new()
@@ -81,9 +66,7 @@ func _ready() -> void:
 
 	GameState.card_changed.connect(func(id, _c):
 		_refresh_card(id)
-		_refresh_suit_icons()
-		_refresh_header())
-	GameState.currency_changed.connect(func(id, _v): if id == "cardboard": _refresh_header())
+		_refresh_suit_icons())
 	GameState.state_reset.connect(refresh_all)
 	refresh_all()
 
@@ -179,7 +162,6 @@ func refresh_all() -> void:
 	for id in _views:
 		_refresh_card(id)
 	_refresh_suit_icons()
-	_refresh_header()
 
 
 ## A suit's row shows its icon once any card of that suit is discovered; "?" until then.
@@ -347,16 +329,6 @@ func _buy_line(id: String) -> String:
 	if GameState.is_maxed(id) or GameState.get_currency("cardboard") <= 0.0:
 		return ""
 	return "\nClick: buy a copy for %s cardboard" % Data.format_amount(GameState.card_cardboard_cost(id))
-
-
-func _refresh_header() -> void:
-	var found := 0
-	for id in Data.cards:
-		if GameState.is_discovered(id):
-			found += 1
-	_count_label.text = "Discovered %d / %d" % [found, Data.cards.size()]
-	var cb := GameState.get_currency("cardboard")
-	_hint.text = ("Cardboard: %s  -  click a card to buy a copy" % Data.format_amount(cb)) if cb > 0 else ""
 
 
 func _on_card_input(ev: InputEvent, id: String) -> void:

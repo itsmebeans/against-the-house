@@ -52,16 +52,15 @@ func _ready() -> void:
 	m.albedo_texture = viewport.get_texture()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	m.roughness = 1.0
-	# a little of its own light so the cards read like the rest of the UI, but still sit in the lamplight
-	m.emission_enabled = true
-	m.emission_texture = viewport.get_texture()
-	m.emission = Color(0.42, 0.4, 0.37)
+	# drawn at a fixed brightness just under the bloom threshold: lit, white cards were bright enough
+	# for the scene's glow to put a halo round them. A warm tint keeps it in the lamplight.
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.9, 0.84, 0.76)
 	_quad.material_override = m
 	add_child(_quad)
 	var fill := OmniLight3D.new()
 	fill.light_color = Color(1.0, 0.85, 0.65)
-	fill.light_energy = 0.7
+	fill.light_energy = 0.9
 	fill.omni_range = 1.0
 	fill.position = Vector3(0, 0.4, -0.25)
 	add_child(fill)

@@ -49,6 +49,9 @@ var variant := "dice"          # "dice" or a variant id ("bones")
 var _base: Node3D              # the Dice game's tray, colliders and dice (flies off when switching)
 var bones: BonesGame
 var _switching := false
+## Physics bodies (dice) don't follow their parent when it moves, so while a variant flies on or off
+## (or is parked) every frozen die is re-set to its own local place each frame: body -> local transform.
+var _pinned: Dictionary = {}
 var _ui: Control               # the close-up UI holder (arrows + the variant's own panel)
 var _slots: Array = []         # [{kind, die, plate, home: Vector3, home_rot: Vector3, on: bool, rolled: bool}]
 var _layout_dirty := false     # dice were added mid-roll: lay out again on Reset
@@ -123,7 +126,13 @@ func _park(n: Node3D, away: bool) -> void:
 	if n == null:
 		return
 	n.visible = not away
+	var keep := {}
+	for b in n.find_children("*", "RigidBody3D", true, false):
+		if (b as RigidBody3D).freeze:
+			keep[b] = (b as RigidBody3D).transform
 	n.position = Vector3(0, -30, 0) if away else Vector3.ZERO
+	for b in keep:
+		b.global_transform = n.global_transform * (keep[b] as Transform3D)
 
 
 ## dir +1 = the right arrow (next), -1 = left (previous).
@@ -143,6 +152,8 @@ func switch_variant(dir: int) -> void:
 	variant = next
 	GameState.flags["dice_variant"] = next
 	# the old one flies off opposite the arrow; the new one flies in from the arrow's side
+	_pin(old_root)
+	_pin(new_root)
 	new_root.visible = true
 	new_root.position = Vector3(FLY * dir, 0, 0)
 	var t := create_tween().set_parallel(true)
@@ -153,7 +164,29 @@ func switch_variant(dir: int) -> void:
 	info_changed.emit()
 	await t.finished
 	_park(old_root, true)
+	_sync_pinned()
+	_pinned.clear()
 	_switching = false
+
+
+func _pin(root: Node3D) -> void:
+	if root == null:
+		return
+	for n in root.find_children("*", "RigidBody3D", true, false):
+		var b := n as RigidBody3D
+		if b.freeze:
+			_pinned[b] = b.transform
+
+
+func _sync_pinned() -> void:
+	for b in _pinned.keys():
+		if is_instance_valid(b) and b.is_inside_tree():
+			b.global_transform = (b.get_parent() as Node3D).global_transform * (_pinned[b] as Transform3D)
+
+
+func _process(_delta: float) -> void:
+	if _switching:
+		_sync_pinned()
 
 
 func show_panel() -> bool:
@@ -424,7 +457,7 @@ func _place_home(i: int) -> void:
 
 ## Click a die in the layout: choose it, or put it back.
 func toggle(i: int) -> void:
-	if phase != Phase.SETUP or i < 0 or i >= _slots.size():
+	if phase != Phase.SETUP or _switching or i < 0 or i >= _slots.size():
 		return
 	_slots[i].on = not _slots[i].on
 	var d: Die = _slots[i].die
@@ -455,7 +488,7 @@ func set_all_chosen(on: bool) -> void:
 # ------------------------------------------------------------------ rolling
 ## The chosen dice are tossed; the others go back in your pocket.
 func roll() -> void:
-	if phase != Phase.SETUP or GameState.ended:
+	if phase != Phase.SETUP or GameState.ended or _switching or variant != "dice":
 		return
 	var sel := selection_counts()
 	if sel.is_empty():

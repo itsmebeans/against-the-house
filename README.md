@@ -98,7 +98,9 @@ Your first card of a suit, pulled from a pack, plays a scene in the pack opening
 Looking down (S) brings up a 3D tray: a mahogany-framed felt tray (`collection_tray.glb`, `build_props.py -- collection_tray`) that slides up in front of you.
 - The table's near edge stays at the top of the screen, and your cash sits in the gap between it and the tray.
 - The collection (`CollectionScreen`) is drawn into a texture on the tray's felt (`CollectionTray3D`, a SubViewport). The mouse is passed through to it, so clicking a card, the wheel, the scroll rail and Back work as before.
-- 3 rows show at once (was 4); the rail is 3 rows tall.
+- 3 rows show at once (was 4); the rail is 3 rows tall. There's no header or Back button on the felt: the card grid fills it, and W / S leave like everywhere else.
+- The felt texture is drawn unshaded, just under the bloom threshold, so white cards don't get a glow halo.
+- In the cutscenes, his lines keep off the tray (`_scene_busy_rects`).
 - Hover panels are drawn on screen by `main.gd`, not inside the texture.
 - If you change the tray's size, keep `COLL_W` / `COLL_D` in `build_props.py` in step with `INNER` in `collection_tray.gd` and `TRAY` in `collection.gd`.
 
@@ -229,6 +231,7 @@ It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that pr
 - Dice per suit = copies of that suit's 6 (max 4); the d20 comes with Judgement. The station unlocks with your first 6 (`rank:6` in the Games tab).
 - Ante: `ante_basic` cash per basic die, `ante_minor` of the matching resource per Minor die (Cups = glass, Swords = steel, Pentacles = blood, Wands = karma), `ante_d20` for the d20. Payout = total x `payout_mult`.
 - Dice roll on their own physics layer (2), so they and the tray walls never block clicks.
+- Physics bodies don't follow their parent when it moves. So when a variant flies on or off, or is parked, `DiceStation` re-sets each resting die to its own place (`_pin` / `_sync_pinned`). Rolling and choosing are blocked mid-switch. The Bones test switches back to Dice and rolls to check this.
 
 ### Floating labels (all games)
 

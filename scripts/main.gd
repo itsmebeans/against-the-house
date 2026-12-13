@@ -448,8 +448,18 @@ func _to_viewport(screen_pos: Vector2) -> Vector2:
 
 ## 3D things in a scene his words should keep clear of: the card in play (placed, held up).
 func _scene_busy_rects() -> Array:
+	var out := []
+	# the Collection tray is 3D now, so his words need telling to keep off it
+	if collection_tray.shown:
+		var r := Rect2()
+		var corners := [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]
+		for i in 4:
+			var c: Vector2 = corners[i] * CollectionTray3D.INNER
+			var p := _to_screen(collection_tray.global_transform * Vector3(c.x, 0, c.y))
+			r = Rect2(p, Vector2.ZERO) if i == 0 else r.expand(p)
+		out.append(r.grow(12))
 	if not is_instance_valid(_intro_card) or not _intro_card.is_visible_in_tree():
-		return []
+		return out
 	var mi := Props.first_mesh(_intro_card)
 	if mi == null:
 		return []
@@ -458,7 +468,8 @@ func _scene_busy_rects() -> Array:
 	for i in 8:
 		var p := _to_screen(mi.global_transform * box.get_endpoint(i))
 		r = Rect2(p, Vector2.ZERO) if i == 0 else r.expand(p)
-	return [r.grow(16)]
+	out.append(r.grow(16))
+	return out
 
 
 ## Where his words come from: his head if it's on screen, else the screen edge in his direction.
@@ -1421,6 +1432,23 @@ func _run_bones_test(dir: String) -> void:
 	await get_tree().create_timer(1.0).timeout
 	print("BONES back to: ", st.variant, "  bones parked y ", st.bones.position.y)
 	await _shot(dir, "b10_back_to_dice")
+	# the Dice tray after coming back from Bones: dice in their places, choosable, and a roll finishes
+	var worst_home := 0.0
+	for sl in st._slots:
+		worst_home = maxf(worst_home, sl.die.global_position.distance_to(st._base.global_transform * (sl.home + Vector3(0, DiceStation.LIFT if sl.on else 0.0, 0))))
+	st.set_all_chosen(false)
+	st.toggle(0)
+	var chose: bool = st._slots[0].on
+	st.press_button()
+	var waited := 0.0
+	while (st.rolling or st.phase != DiceStation.Phase.RESULT) and waited < 15.0:
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+	var in_tray := st._dice.all(func(d): return absf(d.position.x - DiceStation.TRAY_POS.x) < DiceStation.TRAY_W / 2 + 0.01)
+	print("BONES->DICE: furthest die from its place %.4f, toggle works %s, roll finished %s in %.1fs, in tray %s" % [
+			worst_home, chose, st.phase == DiceStation.Phase.RESULT, waited, in_tray])
+	st.press_button()
+	await get_tree().create_timer(1.0).timeout
 	get_tree().quit()
 
 
