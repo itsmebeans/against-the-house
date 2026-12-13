@@ -5,32 +5,49 @@ extends Control
 
 signal closed
 
-const CARD := Vector2(78, 109)
-const ROW_ICON := 34
+const TRAY_TEX := preload("res://art/ui/collection_tray.png")
+const PX := 3                       # the tray art is drawn at 3x, like the 3D view's pixels
+const TRAY := Vector2(407, 216) * PX
+const VISIBLE_ROWS := 4
+const ROW_H := 132.0                # 4 rows fill the felt between the header and the bottom frame
+const VIEW_POS := Vector2(36, 84)   # top-left of the row view inside the tray
+const VIEW_W := 1100.0
+const CARD := Vector2(72, 100)
+const ROW_ICON := 40
+const CARD_GAP := 8
 
 var _views: Dictionary = {}   # card_id -> CardView
 var _suit_icons: Dictionary = {}   # suit -> TextureRect at the start of its row
 var _count_label: Label
 var _hint: Label
+var _strip: Control           # all rows stacked; moved up/down one row at a time
+var _row_count := 0
+var _row_index := 0
+var _scroll_bar: RowScrollBar
+var _scroll_tween: Tween
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var felt := Panel.new()
-	felt.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.05, 0.16, 0.09, 0.96), Color(0.3, 0.18, 0.09)))
-	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 40)
-	felt.offset_top = 60
-	felt.offset_bottom = -20
-	add_child(felt)
 
-	var root := VBoxContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
-	felt.add_child(root)
+	# the felt tray (rendered in Blender: tools/blender/render_ui.py), centred, a little below the top bar
+	var tray := TextureRect.new()
+	tray.texture = TRAY_TEX
+	tray.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tray.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tray.stretch_mode = TextureRect.STRETCH_SCALE
+	tray.custom_minimum_size = TRAY
+	UiKit.anchor(tray, 0.5, 0.5, Vector2(-TRAY.x / 2, -TRAY.y / 2 + 27))
+	tray.size = TRAY
+	tray.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(tray)
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 20)
-	root.add_child(head)
+	head.position = Vector2(40, 32)
+	head.size = Vector2(TRAY.x - 80, 44)
+	tray.add_child(head)
 	head.add_child(UiKit.label("CARD COLLECTION", 24, UiKit.GOLD))
 	_count_label = UiKit.label("", 16, UiKit.DIM)
 	head.add_child(_count_label)
@@ -39,39 +56,33 @@ func _ready() -> void:
 	head.add_child(_hint)
 	head.add_child(UiKit.button("Back  [W]", func(): closed.emit()))
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(scroll)
-	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(center)
-	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 22)   # room for the copy pips under each card
-	center.add_child(rows)
+	# the row view: clips to exactly VISIBLE_ROWS rows; each row has room for the pop and the pips
+	var view := Control.new()
+	view.clip_contents = true
+	view.position = VIEW_POS
+	view.size = Vector2(VIEW_W, ROW_H * VISIBLE_ROWS)
+	view.mouse_filter = Control.MOUSE_FILTER_PASS
+	tray.add_child(view)
+	_strip = Control.new()
+	_strip.mouse_filter = Control.MOUSE_FILTER_PASS
+	view.add_child(_strip)
 
 	for suit in Data.SUIT_ORDER:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
 		var ic := UiKit.icon(UiKit.UNKNOWN_ICON, ROW_ICON, UiKit.DIM)
-		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_suit_icons[suit] = ic
-		row.add_child(ic)
-		for id in Data.cards:
-			if Data.cards[id].suit == suit:
-				row.add_child(_make_view(id))
-		rows.add_child(row)
+		var ids: Array = Data.cards.keys().filter(func(id): return Data.cards[id].suit == suit)
+		_add_row(ic, ids)
 	var majors: Array = Data.cards.keys().filter(func(id): return Data.cards[id].type == "major")
 	for start in [0, 11]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
 		# the Major Arcana symbol is always shown
 		var mic := UiKit.icon(load("res://art/icons/suits/major.png"), ROW_ICON, Data.suit_color("major"))
-		mic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(mic)
-		for i in range(start, mini(start + 11, majors.size())):
-			row.add_child(_make_view(majors[i]))
-		rows.add_child(row)
+		_add_row(mic, majors.slice(start, mini(start + 11, majors.size())))
+
+	_scroll_bar = RowScrollBar.new()
+	_scroll_bar.position = Vector2(TRAY.x - 27 - 12 - RowScrollBar.SIZE.x, VIEW_POS.y)
+	_scroll_bar.index_requested.connect(_set_row)
+	tray.add_child(_scroll_bar)
+	_set_row(0, true)
 
 	GameState.card_changed.connect(func(id, _c):
 		_refresh_card(id)
@@ -80,6 +91,60 @@ func _ready() -> void:
 	GameState.currency_changed.connect(func(id, _v): if id == "cardboard": _refresh_header())
 	GameState.state_reset.connect(refresh_all)
 	refresh_all()
+
+
+func _add_row(icon: TextureRect, ids: Array) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", CARD_GAP)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	# card sits in the middle of the row's height, leaving room above for the buy pop and below for the pips
+	var pad_top := (ROW_H - CARD.y - 12.0) / 2.0
+	row.position = Vector2(0, _row_count * ROW_H + pad_top)
+	row.size = Vector2(VIEW_W, CARD.y)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.custom_minimum_size = Vector2(ROW_ICON, ROW_ICON)
+	row.add_child(icon)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(4, 0)
+	row.add_child(gap)
+	for id in ids:
+		row.add_child(_make_view(id))
+	# the shorter Major Arcana rows: pad so cards line up with the 13-card rows above
+	for i in 13 - ids.size():
+		var filler := Control.new()
+		filler.custom_minimum_size = CARD
+		row.add_child(filler)
+	_strip.add_child(row)
+	_row_count += 1
+
+
+# ------------------------------------------------------------------ row-locked scrolling
+func max_row() -> int:
+	return maxi(0, _row_count - VISIBLE_ROWS)
+
+
+func _set_row(i: int, instant := false) -> void:
+	_row_index = clampi(i, 0, max_row())
+	var y := -_row_index * ROW_H
+	if _scroll_tween:
+		_scroll_tween.kill()
+	if instant:
+		_strip.position.y = y
+	else:
+		_scroll_tween = create_tween()
+		_scroll_tween.tween_property(_strip, "position:y", y, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_scroll_bar.set_state(_row_index, max_row())
+
+
+func _gui_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.pressed:
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_set_row(_row_index - 1)
+			accept_event()
+		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_set_row(_row_index + 1)
+			accept_event()
 
 
 func _make_view(id: String) -> CardView:

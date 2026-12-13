@@ -565,6 +565,18 @@ func _run_screenshot_test(dir: String) -> void:
 	_set_mode(Mode.COLLECTION)
 	await get_tree().create_timer(1.0).timeout
 	await _shot(dir, "4_collection")
+	# buy-pop on the top row, then scroll to the bottom (Major Arcana pips must show)
+	collection._on_card_input(_fake_click(), "3_hearts")
+	await get_tree().create_timer(0.05).timeout
+	await _shot(dir, "4b_collection_pop")
+	collection._set_row(1)
+	await get_tree().create_timer(0.3).timeout
+	print("COLLECTION row ", collection._row_index, " strip y ", collection._strip.position.y)
+	collection._set_row(99)
+	await get_tree().create_timer(0.3).timeout
+	await _shot(dir, "4c_collection_bottom")
+	print("COLLECTION row ", collection._row_index, " of max ", collection.max_row())
+	collection._set_row(0, true)
 	_set_mode(Mode.SHOP)
 	await get_tree().create_timer(1.0).timeout
 	await _shot(dir, "5_shop")
@@ -797,6 +809,13 @@ func _run_ui_test(dir: String) -> void:
 	await get_tree().create_timer(0.4).timeout
 	await _shot(dir, "ui_4_pause")
 	get_tree().quit()
+
+
+func _fake_click() -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	return e
 
 
 func _shot(dir: String, name_: String) -> void:
