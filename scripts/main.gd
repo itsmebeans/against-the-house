@@ -58,6 +58,7 @@ func _ready() -> void:
 
 
 func _start_game() -> void:
+	GameState.playing = true
 	if not GameState.flags.get("intro_done", false):
 		_play_intro()
 	else:
@@ -67,6 +68,7 @@ func _start_game() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_watched()
 	_refresh_t += delta
 	if _refresh_t > 0.25:
 		_refresh_t = 0.0
@@ -191,6 +193,15 @@ func _fade_control(c: Control, show: bool, dur: float) -> void:
 		c.create_tween().tween_property(c, "modulate:a", 1.0, maxf(dur * 0.8, 0.01)).set_delay(dur * 0.4)
 	else:
 		c.visible = false
+
+
+## A station is on screen when it's the one you're standing at and you're looking at the table
+## (a menu over the table still counts; the shop, the collection and the title don't).
+func _update_watched() -> void:
+	var cur := world.current_station()
+	var looking := mode in [Mode.TABLE, Mode.FOCUS, Mode.MENU, Mode.ENDED] and not world.moving
+	for s in world.stations:
+		s.set_watched(looking and s == cur)
 
 
 # ------------------------------------------------------------------ title, menus
@@ -526,8 +537,13 @@ func _cmd_arg(key: String) -> String:
 
 
 ## Plays through the main views on a throwaway state and saves a PNG of each, then quits.
+var _shots_dir := ""
+
+
 func _run_screenshot_test(dir: String) -> void:
+	_shots_dir = dir
 	GameState.saving_enabled = false
+	GameState.playing = true
 	GameState.new_game()
 	DirAccess.make_dir_recursive_absolute(dir)
 	if _cmd_arg("intro") != "":
@@ -643,17 +659,18 @@ func _twenty_one_test(dir: String) -> void:
 			var two21: bool = st._player.size() == 2 and pv == 21
 			var d21: bool = st._dealer.size() == 2 and dv == 21
 			var expect := 0.0
-			if two21 and d21: expect = 0.0
-			elif two21: expect = st.wager * 1.5
+			# winnings only: the wager never comes back (returns_ante 0)
+			if two21 and d21: expect = -st.wager
+			elif two21: expect = st.wager * 1.5 - st.wager
 			elif d21: expect = -st.wager
 			elif pv > 21: expect = -st.wager
-			elif dv > 21 or pv > dv: expect = st.wager
-			elif pv == dv: expect = 0.0
+			elif dv > 21 or pv > dv: expect = 0.0
+			elif pv == dv: expect = -st.wager
 			else: expect = -st.wager
 			if not is_equal_approx(net, expect) or (st._dealer.size() > 2 and TwentyOneStation.hand_value(st._dealer.slice(0, -1))[0] >= 17):
 				bad += 1
 				print("21 MISMATCH ", st._player, st._dealer, " net ", net, " expected ", expect)
-			var key := "bj" if two21 and not d21 else ("win" if expect > 0 else ("push" if expect == 0 else "lose"))
+			var key := "bj" if two21 and not d21 else ("lose" if pv > 21 or (dv <= 21 and dv > pv) or d21 else ("push" if pv == dv else "win"))
 			tally[key] = tally.get(key, 0) + 1
 		Engine.time_scale = 1.0
 		print("21 HANDS %d  %s  mismatches %d" % [hands, tally, bad])
@@ -708,13 +725,45 @@ func _coin_test(dir: String) -> void:
 				heads += 1
 		Engine.time_scale = 1.0
 		var v := st.coin_value()
-		var expect := heads * st.heads_profit() - (n - heads) * v
+		var expect := heads * st.heads_profit() - n * v   # every flip costs the coin; heads pays winnings only
 		print("COIN %d flips: heads %.1f%% (stat %.1f%%), cash %+.2f (expected %+.2f), value %.2f ratio %s time %.1fs" % [
 				n, 100.0 * heads / n, 100.0 * GameState.stat("coin_flip", "heads_chance"),
 				GameState.currencies.cash - start, expect, v, GameState.stat("coin_flip", "payout_ratio"),
 				GameState.stat("coin_flip", "flip_time")])
+	await _automation_test(st)
 	st.leave_focus()
 	await get_tree().create_timer(0.6).timeout
+
+
+## 2 of Cups automation while the player is elsewhere (simulated), then arriving mid-flip (replayed).
+func _automation_test(st: CoinFlipStation) -> void:
+	Engine.time_scale = 10.0
+	GameState.add_card("2_cups")                 # every 10s
+	_set_mode(Mode.COLLECTION)
+	await get_tree().process_frame
+	var f0 := st.flips
+	var c0: float = GameState.currencies.cash
+	await get_tree().create_timer(30.0).timeout  # 30 game seconds
+	var auto_flips := st.flips - f0
+	print("AUTO 1 copy: %d flips in 30s while %s (expect 2-3)" % [auto_flips, "watched" if st.watched else "off screen"])
+	for i in 3:
+		GameState.add_card("2_cups")             # no delay
+	f0 = st.flips
+	await get_tree().create_timer(20.0).timeout  # flip_time 2s -> about 10 flips
+	print("AUTO 4 copies: %d flips in 20s off screen (flip time %.1fs)" % [st.flips - f0, GameState.stat("coin_flip", "flip_time")])
+	# arrive mid-flip: the flip restarts from the toss
+	while not (st.flipping and not st._landed and st._t > 0.3):
+		await get_tree().process_frame
+	var t_before := st._t
+	_set_mode(Mode.TABLE)     # back from the collection, as a player would
+	await get_tree().process_frame
+	print("AUTO arrive mid-flip: t %.2f -> %.2f (restarted from the toss), watched %s" % [t_before, st._t, st.watched])
+	Engine.time_scale = 1.0
+	await get_tree().create_timer(0.6).timeout
+	await _shot(_shots_dir, "3d_auto_replay")
+	GameState.playing = false                    # stop automation so later money checks stay exact
+	while st.flipping:
+		await get_tree().process_frame
 
 
 func _dice_test(dir: String) -> void:

@@ -63,6 +63,19 @@ If you change their sizes, keep `TRAY` / `TRACK` / `THUMB` in step with `collect
 3. Add it to the `match` in `World.rebuild_stations()`.
 4. Card effects: add rows to **Card Modifiers** (L1–L4 per copies owned) and set `active` to TRUE.
 
+### Winnings only (no ante back)
+
+Game-wide rule: a win pays only the winnings; the ante isn't returned.
+- A game gives the ante back only if `returns_ante` is 1 in Game Stats. Check it in code with `GameState.returns_ante(game)`.
+- For 21 that means a 1:1 win nets $0 and a push loses the wager, unless `twenty_one` `returns_ante` is 1.
+
+### Off-screen play
+
+A station is `watched` only while you're at it, looking at the table. `main.gd` sets this every frame.
+- Unwatched games only simulate costs and results.
+- When you arrive mid-round, `_on_watched_changed(true)` restarts that round with its animation, so nothing looks missed.
+- Coin Flip runs each flip on a timer and works out the coin's pose from it, so it can run unseen.
+
 ### Locked Modifier rule
 
 Every game shows the extras the player hasn't unlocked yet, with a padlock, so they can see there's more to earn.
@@ -73,12 +86,13 @@ Every game shows the extras the player hasn't unlocked yet, with a padlock, so t
 
 ### Coin Flip
 
-- Click the mat to lean in; click the coin or press Space to flip. A flip costs the coin's value. Heads returns the coin plus value x `payout_ratio`; tails loses it.
+- Click the mat to lean in; click the coin or press Space to flip. A flip costs the coin's value. Heads pays value x `payout_ratio` (winnings only); tails pays nothing.
 - Modifiers (Card Modifiers tab, `active` TRUE):
   - 2 of Hearts: `flip_time`, 3s down to 1s.
   - 2 of Pentacles: `coin_value`, $0.01 up to $1.00, and the coin skin.
   - 2 of Spades: `payout_ratio`, 2:1 up to 10:1.
   - 2 of Clubs: `heads_chance`, 50% up to 60%.
+  - 2 of Cups: `auto_interval` (automation), off / every 10s / 7s / 4s / no delay. Runs on any screen except the title.
 - Coin skins: `art/textures/coins/<penny|nickel|dime|quarter|dollar>.png`, from `tools/make_textures.py`. Heads is a bright field with a dark profile; tails is a dark field with a bright house and the value.
 - The close-up shows `ModifierPanel`: every active modifier for the game, with level pips, or a padlock if you don't own the card yet. Its `name` and `format` columns come from the Card Modifiers tab.
 - The screenshot test takes `--flips=N`: it flips N times and checks the money against the stats.

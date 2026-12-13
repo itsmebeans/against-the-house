@@ -1,7 +1,8 @@
 class_name TwentyOneStation
 extends Station
 ## 21 (Blackjack), base version. The man deals. Click the table -> top-down view of the felt.
-## Wager $1..max_wager. Two-card 21 pays bj_payout (3:2), any other win pays win_payout (1:1), push returns the wager.
+## Wager $1..max_wager. Two-card 21 pays bj_payout (3:2), any other win pays win_payout (1:1) - winnings only;
+## the wager comes back (on wins and pushes) only if returns_ante is 1 in Game Stats.
 ## Dealer peeks for 21, stands on all 17s (hits soft 17 if dealer_hits_soft_17 = 1).
 ## Split and Double Down show as locked (Locked Modifiers tab) until they're unlocked.
 
@@ -232,15 +233,17 @@ func _dealer_should_hit() -> bool:
 
 
 ## outcome: win / blackjack / push / lose
+## Winnings only: the wager comes back (on wins and pushes) only if returns_ante is set for 21.
 func _settle(outcome: String, text: String) -> void:
+	var stake := float(wager) if GameState.returns_ante(GAME) else 0.0
 	var back := 0.0
 	match outcome:
 		"blackjack":
-			back = wager * (1.0 + GameState.stat(GAME, "bj_payout"))
+			back = wager * GameState.stat(GAME, "bj_payout") + stake
 		"win":
-			back = wager * (1.0 + GameState.stat(GAME, "win_payout"))
+			back = wager * GameState.stat(GAME, "win_payout") + stake
 		"push":
-			back = wager
+			back = stake
 	if back > 0.0:
 		GameState.add_currency("cash", back)
 	var net := back - wager

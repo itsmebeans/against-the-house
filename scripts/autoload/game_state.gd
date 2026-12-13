@@ -20,6 +20,8 @@ var unlocked_packs: Array = []
 var flags: Dictionary = {}
 var ended := false
 var saving_enabled := true
+## True once the player has pressed Play (automation doesn't run on the title screen).
+var playing := false
 
 var _autosave_timer := 0.0
 
@@ -232,6 +234,12 @@ func is_unlocked(game: String, id: String) -> bool:
 	var parts := by.split(":")
 	var need := int(parts[1]) if parts.size() > 1 else 1
 	return get_copies(parts[0]) >= need
+
+
+## Game-wide rule: a win pays only the winnings. The ante comes back too only if the game's
+## returns_ante (Game Stats) is 1.
+func returns_ante(game: String) -> bool:
+	return stat(game, "returns_ante") > 0.0
 
 
 func stat(game: String, stat_name: String) -> float:

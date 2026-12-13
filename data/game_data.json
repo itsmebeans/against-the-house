@@ -1884,10 +1884,10 @@
    "L2": 7,
    "L3": 4,
    "L4": 0.01,
-   "active": false,
-   "notes": "0 = no automation; else seconds between auto flips",
-   "name": "",
-   "format": ""
+   "active": true,
+   "notes": "Flips on its own on any screen: every 10s / 7s / 4s / as soon as the last flip ends",
+   "name": "Automation",
+   "format": "auto"
   },
   {
    "card_id": "2_swords",
@@ -1943,7 +1943,7 @@
    "game": "coin_flip",
    "stat": "payout_ratio",
    "value": 2,
-   "notes": "Heads pays coin value x this, plus the coin back - 2:1 (2 of Spades)"
+   "notes": "Heads pays coin value x this - winnings only, the coin is not returned (2 of Spades)"
   },
   {
    "game": "coin_flip",
@@ -1973,7 +1973,7 @@
    "game": "coin_flip",
    "stat": "auto_interval",
    "value": 0,
-   "notes": "0 = manual only"
+   "notes": "Automation: seconds between automatic flips. 0 = off; tiny = straight after the last flip ends (2 of Cups)"
   },
   {
    "game": "coin_flip",
@@ -2040,6 +2040,24 @@
    "stat": "dealer_hits_soft_17",
    "value": 0,
    "notes": "0 = dealer stands on all 17s, 1 = hits soft 17"
+  },
+  {
+   "game": "coin_flip",
+   "stat": "returns_ante",
+   "value": 0,
+   "notes": "1 = a win also gives the ante back. Game-wide rule: 0 (winnings only) unless set here"
+  },
+  {
+   "game": "dice",
+   "stat": "returns_ante",
+   "value": 0,
+   "notes": "1 = a win also gives the ante back. Game-wide rule: 0 (winnings only) unless set here"
+  },
+  {
+   "game": "twenty_one",
+   "stat": "returns_ante",
+   "value": 0,
+   "notes": "1 = a win also gives the ante back. Game-wide rule: 0 (winnings only) unless set here"
   }
  ],
  "dialogue": [

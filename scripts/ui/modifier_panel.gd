@@ -44,6 +44,10 @@ static func format_value(v: float, fmt: String) -> String:
 			return "$%.2f" % v if v < 10.0 else "$" + Data.format_amount(v)
 		"ratio":
 			return "%s:1" % Data.format_amount(v)
+		"auto":
+			if v <= 0.0:
+				return "Off"
+			return "No delay" if v < 0.5 else "every %ss" % Data.format_amount(v)
 		"percent":
 			var p := v * 100.0
 			return ("%d%%" % roundi(p)) if is_equal_approx(p, roundf(p)) else ("%.1f%%" % p)

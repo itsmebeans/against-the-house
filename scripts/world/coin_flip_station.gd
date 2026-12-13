@@ -1,9 +1,12 @@
 class_name CoinFlipStation
 extends Station
 ## Coin Flip. Click the table to lean in; click the coin (or Space) to flip.
-## A flip costs the coin's value. Heads returns the coin plus value x payout_ratio; tails loses it.
+## A flip costs the coin's value. Heads pays value x payout_ratio (winnings only - the coin is not returned
+## unless returns_ante is 1); tails pays nothing.
 ## Card modifiers (Card Modifiers tab): 2 of Hearts = flip_time, 2 of Pentacles = coin_value (+ coin skin),
-## 2 of Spades = payout_ratio, 2 of Clubs = heads_chance.
+## 2 of Spades = payout_ratio, 2 of Clubs = heads_chance, 2 of Cups = auto_interval (automation, any screen).
+## Each flip runs on a timer (_t). The coin is only animated while the station is watched; off screen the
+## flip is simulated. Arriving mid-flip restarts that flip from the toss so nothing looks missed.
 
 const GAME := "coin_flip"
 const TABLE_Y := 0.95
@@ -23,6 +26,14 @@ var last_result := ""
 var flips := 0
 var _auto_timer := 0.0
 var _skin := -1
+# the flip in progress
+var _t := 0.0
+var _total := 3.0      # flip_time: the whole flip including the landing beat
+var _air := 2.4        # time in the air
+var _height := 0.2
+var _end_rot := 0.0
+var _heads := false
+var _landed := false
 
 
 func _ready() -> void:
@@ -51,12 +62,41 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_automation(delta)
+	if not flipping:
+		return
+	_t += delta
+	if watched:
+		_pose()
+	if not _landed and _t >= _air:
+		_land()
+	if _t >= _total:
+		flipping = false
+		if watched:
+			coin.position = REST
+		info_changed.emit()
+
+
+## 2 of Cups: flips on its own every auto_interval seconds, on any screen (not the title screen).
+## A tiny interval (4 copies) means "as soon as the last flip ends".
+func _automation(delta: float) -> void:
 	var interval := GameState.stat(GAME, "auto_interval")
-	if interval > 0.0:
-		_auto_timer += delta
-		if _auto_timer >= interval and not flipping:
-			_auto_timer = 0.0
-			flip()
+	if interval <= 0.0 or not GameState.playing or GameState.ended:
+		_auto_timer = 0.0
+		return
+	_auto_timer += delta
+	if _auto_timer >= interval and not flipping:
+		_auto_timer = 0.0
+		flip(true)
+
+
+func _on_watched_changed(v: bool) -> void:
+	if v and flipping and not _landed:
+		_t = 0.0          # the player just arrived: replay this flip from the toss
+	if v and flipping:
+		_pose()
+	else:
+		_rest_pose()
 
 
 # ------------------------------------------------------------------ skin
@@ -115,59 +155,69 @@ func coin_value() -> float:
 	return GameState.stat(GAME, "coin_value")
 
 
-## Profit on heads (the coin itself comes back on top of this).
+## What heads pays (winnings only; see returns_ante).
 func heads_profit() -> float:
 	return coin_value() * GameState.stat(GAME, "payout_ratio") * maxf(GameState.stat(GAME, "payout_mult"), 0.0)
 
 
 # ------------------------------------------------------------------ the flip
-func flip() -> void:
+func flip(auto := false) -> void:
 	if flipping or GameState.ended:
 		return
 	if not GameState.spend("cash", coin_value()):
-		float_text("Not enough cash", UiKit.BAD, _text_pos(), 0.5)
+		if not auto and watched:
+			float_text("Not enough cash", UiKit.BAD, _text_pos(), 0.5)
 		return
 	flipping = true
+	_heads = randf() < GameState.stat(GAME, "heads_chance")
+	_t = 0.0
+	_landed = false
+	_total = maxf(0.5, GameState.stat(GAME, "flip_time"))
+	_air = _total * 0.8                    # the rest is the landing beat before the next flip
+	_height = 0.1 + _air * 0.045
+	_end_rot = (3 + int(_air * 3.0)) * TAU + (0.0 if _heads else PI)
 	info_changed.emit()
-	var heads := randf() < GameState.stat(GAME, "heads_chance")
-	var t_total := maxf(0.5, GameState.stat(GAME, "flip_time"))
-	var air := t_total * 0.8                   # the rest is the landing beat before you can flip again
-	var height := 0.1 + air * 0.045
-	var turns := 3 + int(air * 3.0)
-	var end_rot := (turns * TAU) + (0.0 if heads else PI)
-	coin.rotation = Vector3.ZERO
-	var spin := create_tween()
-	spin.tween_property(coin, "rotation:x", end_rot, air).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	var t := create_tween()
-	t.tween_property(coin, "position:y", REST.y + height, air * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.tween_property(coin, "position:y", REST.y, air * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_callback(_land.bind(heads))
-	t.tween_interval(maxf(0.01, t_total - air))
-	t.tween_callback(func():
-		flipping = false
-		info_changed.emit())
 
 
-func _land(heads: bool) -> void:
+## The coin's pose at time _t: a parabola up and down while spinning, then a small bounce.
+func _pose() -> void:
+	if _t < _air:
+		var k := _t / _air
+		coin.position = REST + Vector3(0, _height * 4.0 * k * (1.0 - k), 0)
+		coin.rotation = Vector3(_end_rot * sin(k * PI / 2.0), 0, 0)   # spin slows as it falls
+	else:
+		var b := _t - _air
+		coin.rotation = Vector3(0.0 if _heads else PI, 0, 0)
+		coin.position = REST + Vector3(0, 0.012 * sin(clampf(b / 0.14, 0.0, 1.0) * PI), 0)
+
+
+func _rest_pose() -> void:
+	coin.position = REST
+	coin.rotation = Vector3(0.0 if last_result != "Tails" else PI, 0, 0)
+
+
+func _land() -> void:
+	_landed = true
 	flips += 1
-	coin.rotation.x = 0.0 if heads else PI
-	var b := create_tween()
-	b.tween_property(coin, "position:y", REST.y + 0.012, 0.06)
-	b.tween_property(coin, "position:y", REST.y, 0.08)
-	if heads:
+	if watched:
+		coin.rotation.x = 0.0 if _heads else PI
+	if _heads:
 		last_result = "Heads"
-		var back := coin_value() + heads_profit()
-		GameState.add_currency("cash", back)
-		float_text("HEADS  +$" + _money(heads_profit()), UiKit.GOLD, _text_pos(), 0.4)
+		var win := heads_profit() + (coin_value() if GameState.returns_ante(GAME) else 0.0)
+		GameState.add_currency("cash", win)
+		if watched:
+			float_text("HEADS  +$" + _money(win), UiKit.GOLD, _text_pos(), 0.4)
 		if randf() < GameState.stat(GAME, "cardboard_chance"):
 			GameState.add_currency("cardboard", 1)
-			float_text("+1 cardboard", Color(0.8, 0.6, 0.4), _text_pos() + Vector3(0, -0.04, 0), 0.45)
+			if watched:
+				float_text("+1 cardboard", Color(0.8, 0.6, 0.4), _text_pos() + Vector3(0, -0.04, 0), 0.45)
 	else:
 		last_result = "Tails"
 		var refund := coin_value() * GameState.stat(GAME, "pity_refund")
 		if refund > 0.0:
 			GameState.add_currency("cash", refund)
-		float_text("TAILS  -$" + _money(coin_value() - refund), Color(0.7, 0.7, 0.75), _text_pos(), 0.4)
+		if watched:
+			float_text("TAILS  -$" + _money(coin_value() - refund), Color(0.7, 0.7, 0.75), _text_pos(), 0.4)
 	info_changed.emit()
 
 
@@ -188,7 +238,7 @@ func get_info() -> Array:
 		["Flip time", ModifierPanel.format_value(GameState.stat(GAME, "flip_time"), "seconds")],
 	]
 	if GameState.stat(GAME, "auto_interval") > 0.0:
-		rows.append(["Auto flip", "every %ss" % Data.format_amount(GameState.stat(GAME, "auto_interval"))])
+		rows.append(["Automation", ModifierPanel.format_value(GameState.stat(GAME, "auto_interval"), "auto")])
 	if last_result != "":
 		rows.append(["Last", last_result])
 	return rows

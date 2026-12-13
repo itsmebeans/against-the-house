@@ -11,6 +11,21 @@ signal focus_changed(active: bool)
 
 var game_id := ""
 var focused := false
+## True while the player can see this station (main.gd sets it). Games only animate when watched;
+## otherwise they simulate costs and results. See set_watched().
+var watched := false
+
+
+func set_watched(v: bool) -> void:
+	if v == watched:
+		return
+	watched = v
+	_on_watched_changed(v)
+
+
+## Override: e.g. restart an in-progress round with its animation when the player arrives.
+func _on_watched_changed(_v: bool) -> void:
+	pass
 
 
 ## Camera pose for the close-up, relative to the player rig: {pos, rot (degrees), fov}.
