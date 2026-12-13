@@ -8,6 +8,7 @@ Units: metres. Godot imports +Y up, so the table top is at y = 0.95.
 import json
 import math
 import os
+import sys
 
 import bmesh
 import bpy
@@ -329,9 +330,11 @@ def build_d20():
 TRAY_W, TRAY_D, TRAY_H, TRAY_T = 0.84, 0.5, 0.05, 0.025
 
 
-def build_tray():
+def build_tray(tray_w=None, tray_d=None, name="DiceTray"):
     """Dice tray: felt floor inside a wooden frame. Origin at the bottom centre.
     Inner size TRAY_W x TRAY_D (Godot X x Z)."""
+    TRAY_W = tray_w or globals()["TRAY_W"]
+    TRAY_D = tray_d or globals()["TRAY_D"]
     wood = material("TrayWood", image="wood_planks.png", rough=0.8)
     felt = material("TrayFelt", image="felt.png", rough=1.0)
     bm = bmesh.new()
@@ -341,8 +344,16 @@ def build_tray():
         box(bm, 0, y, TRAY_H / 2, ow, TRAY_T, TRAY_H, 0, uv_scale=1.5)
     for x in (-(TRAY_W + TRAY_T) / 2, (TRAY_W + TRAY_T) / 2):
         box(bm, x, 0, TRAY_H / 2, TRAY_T, TRAY_D, TRAY_H, 0, uv_scale=1.5)
-    ob = new_obj("DiceTray", bm, (wood, felt))
+    ob = new_obj(name, bm, (wood, felt))
     return [ob]
+
+
+# Bones' small tray (inner size) - keep in step with scripts/world/bones_game.gd
+BONES_W, BONES_D = 0.44, 0.28
+
+
+def build_bones_tray():
+    return build_tray(BONES_W, BONES_D, "BonesTray")
 
 
 def main():
@@ -358,7 +369,12 @@ def main():
         "d6": build_d6,
         "d20": build_d20,
         "dice_tray": build_tray,
+        "bones_tray": build_bones_tray,
     }
+    # build only some:  blender ... --python build_props.py -- bones_tray
+    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if only:
+        builds = {k: v for k, v in builds.items() if k in only}
     x = 0.0
     for name, fn in builds.items():
         objs = fn()
@@ -369,7 +385,8 @@ def main():
             o.location.x += x
         x += 3.0
         print(f"exported {name}.glb")
-    bpy.ops.wm.save_as_mainfile(filepath=BLEND)
+    if not only:
+        bpy.ops.wm.save_as_mainfile(filepath=BLEND)
 
 
 main()

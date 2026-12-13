@@ -48,6 +48,8 @@ func _ready() -> void:
 	var shots := _cmd_arg("shots")
 	if shots != "":
 		_run_screenshot_test(shots)
+	elif _cmd_arg("bonestest") != "":
+		_run_bones_test(_cmd_arg("bonestest"))
 	elif _cmd_arg("uitest") != "":
 		_run_ui_test(_cmd_arg("uitest"))
 	elif "--debug" in OS.get_cmdline_user_args():
@@ -339,6 +341,8 @@ func _focus_input(ev: InputEvent) -> void:
 func _connect_station(s: Station) -> void:
 	s.ui_opened.connect(_on_station_ui.bind(s))
 	s.focus_changed.connect(_on_station_focus.bind(s))
+	s.refocus.connect(func(): if s.focused: world.focus(s, 0.45))
+	s.speak.connect(func(trigger: String): bubble.say_trigger(trigger))
 
 
 func _on_station_ui(control: Control, s: Station) -> void:
@@ -1035,6 +1039,101 @@ func _dice_test(dir: String) -> void:
 
 
 ## Title, options, every display mode and the pause menu; prints the window state for each.
+## Bones and Game Variants:  godot -- --bonestest=<folder>   (Play (DEBUG) start, never saves)
+func _run_bones_test(dir: String) -> void:
+	GameState._nosave_arg = true
+	DirAccess.make_dir_recursive_absolute(dir)
+	_start_game(true)
+	GameState.saving_enabled = false
+	GameState.add_currency("cash", 1000)
+	GameState.add_card("6_hearts")       # Dice, with one die
+	GameState.add_card("k_hearts")       # Bones
+	await get_tree().create_timer(1.2).timeout
+	var idx := world.stations.find(world.stations.filter(func(s): return s.game_id == "dice")[0])
+	world.go_to(idx)
+	await get_tree().create_timer(1.2).timeout
+	var st: DiceStation = world.current_station()
+	print("BONES variants ", st.variants(), " current ", st.variant)
+	st.selection = {"hearts": 1}
+	st.enter_focus()
+	await get_tree().create_timer(1.0).timeout
+	await _shot(dir, "b1_dice_focus_arrows")
+	st.switch_variant(1)
+	await get_tree().create_timer(0.22).timeout
+	await _shot(dir, "b2_switching")
+	await get_tree().create_timer(0.9).timeout
+	await _shot(dir, "b3_bones_one_die")
+	GameState.debug = false              # so his line can show
+	var shown := bubble.lines_shown
+	st.on_action()                       # roll with one die
+	await get_tree().create_timer(1.2).timeout
+	print("BONES one die: talking %s, lines %d" % [bubble.is_talking(), bubble.lines_shown - shown])
+	await _shot(dir, "b4_one_die_line")
+	bubble.stop()
+	st.on_action()
+	await get_tree().create_timer(0.5).timeout
+	print("BONES one die again: talking %s, lines %d" % [bubble.is_talking(), bubble.lines_shown - shown])
+	bubble.stop()
+	GameState.debug = true
+	for id in ["6_spades", "6_hearts", "6_cups", "6_diamonds", "6_clubs", "6_wands"]:
+		GameState.add_card(id)
+	await get_tree().create_timer(0.5).timeout
+	var b := st.bones
+	print("BONES row ", b._row.map(func(r): return r.kind), " chosen ", b.chosen_kinds())
+	b.choose(3)                          # swap one for the diamonds die
+	print("BONES after choosing #3: ", b.chosen_kinds(), " buy-in ", b.buy_in())
+	await _shot(dir, "b5_row")
+	# play: roll until bust or 5 banked rolls, check the bank; then pay out
+	var bad := 0
+	var runs := 0
+	var busts := 0
+	var paid_total := 0.0
+	for r in 30:
+		var cash0: float = GameState.currencies.cash
+		var bank0 := b.bank
+		var was_run := b.in_run
+		b.roll()
+		while b.rolling:
+			await get_tree().process_frame
+		var tot: int = b.last_values.reduce(func(a, v): return a + v, 0)
+		var buy := 0.0 if was_run else float(b.buy_in().filter(func(c): return c[0] == "cash").map(func(c): return c[1]).reduce(func(a, v): return a + v, 0.0))
+		var want_bank := 0.0 if tot == 7 else bank0 + tot
+		if not is_equal_approx(b.bank, want_bank) or not is_equal_approx(GameState.currencies.cash, cash0 - buy):
+			bad += 1
+		if r == 1:
+			await _shot(dir, "b6_rolled")
+		if tot == 7:
+			busts += 1
+			if busts == 1:
+				await _shot(dir, "b7_bust")
+		elif b.in_run and (r % 4 == 3):
+			var c1: float = GameState.currencies.cash
+			var bk := b.bank
+			b.payout()
+			paid_total += bk
+			runs += 1
+			if not is_equal_approx(GameState.currencies.cash, c1 + bk):
+				bad += 1
+			if runs == 1:
+				await get_tree().create_timer(0.3).timeout
+				await _shot(dir, "b8_paid")
+	print("BONES 30 rolls: %d mismatches, %d busts, %d payouts ($%.0f)" % [bad, busts, runs, paid_total])
+	# leave with Bones active -> the table shows Bones; then back to Dice
+	b.payout()
+	st.leave_focus()
+	await get_tree().create_timer(1.0).timeout
+	await _shot(dir, "b9_table_bones")
+	print("BONES on the table after leaving: ", st.variant, "  saved flag ", GameState.flags.get("dice_variant"),
+			"  panel title ", st.display_name())
+	st.enter_focus()
+	await get_tree().create_timer(0.8).timeout
+	st.switch_variant(-1)
+	await get_tree().create_timer(1.0).timeout
+	print("BONES back to: ", st.variant, "  bones parked y ", st.bones.position.y)
+	await _shot(dir, "b10_back_to_dice")
+	get_tree().quit()
+
+
 func _run_ui_test(dir: String) -> void:
 	GameState._nosave_arg = true
 	GameState.saving_enabled = false

@@ -8,6 +8,15 @@ signal message(text: String, color: Color)   # floating text over the station
 signal ui_opened(control: Control)
 ## The station wants the camera on its own close-up view (true) or is done with it (false).
 signal focus_changed(active: bool)
+## The close-up camera should move to focus_view() again (e.g. a Game Variant with its own view).
+signal refocus
+## He says a Dialogue tab trigger (e.g. Bones with one die).
+signal speak(trigger: String)
+
+
+## Name shown on the station panel (a station with Game Variants shows the current one).
+func display_name() -> String:
+	return Data.game_name(game_id)
 
 var game_id := ""
 var focused := false

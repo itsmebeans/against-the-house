@@ -3,6 +3,11 @@ extends Station
 ## Dice, base version. Pick dice (menu) -> top-down view of the tray -> click the tray to roll.
 ## Dice fly in from the right, physics decides the result, payout = total x payout_mult in cash.
 ## Ante per die: basic suits cost cash, Minor suits cost their resource (see Game Stats: dice).
+##
+## Game Variants (Games tab: variant_of = "dice", e.g. Bones) live in this station too. In the close-up,
+## left / right arrows (or A / D, arrow keys) switch between the unlocked ones: the current game's things
+## fly off opposite the arrow and the next one's fly in from that side. The table shows the last one used
+## (saved as the dice_variant flag).
 
 const GAME := "dice"
 const TABLE_Y := 0.95
@@ -25,17 +30,142 @@ var _gate: CollisionShape3D
 var _roll_t := 0.0
 var _still_t := 0.0
 var _nudges := 0
+var variant := "dice"          # "dice" or a variant id ("bones")
+var _base: Node3D              # the Dice game's tray, colliders and dice (flies off when switching)
+var bones: BonesGame
+var _switching := false
+var _ui: Control               # the close-up UI holder (arrows + the variant's own panel)
+const FLY := 1.4               # how far things fly to leave the close-up view
 
 
 func _ready() -> void:
 	game_id = GAME
 	selection = GameState.flags.get("dice_selection", {}).duplicate()
+	_base = Node3D.new()
+	_base.name = "DiceGame"
+	add_child(_base)
 	_tray = Props.spawn("res://art/models/dice_tray.glb")
 	_tray.position = TRAY_POS
-	add_child(_tray)
+	_base.add_child(_tray)
 	_build_colliders()
 	Props.add_click_box(_tray, Vector3(TRAY_W + 0.06, 0.1, TRAY_D + 0.06), Vector3(0, 0.05, 0))
 	GameState.card_changed.connect(func(_id, _c): info_changed.emit())
+	_ensure_bones()
+	GameState.game_unlocked.connect(func(g):
+		if g == "bones":
+			_ensure_bones()
+			_park(bones, variant != "bones")
+			_build_ui())
+	var v := str(GameState.flags.get("dice_variant", "dice"))
+	variant = v if v in variants() else "dice"
+	_park(_base, variant != "dice")
+	if bones:
+		_park(bones, variant != "bones")
+
+
+# ------------------------------------------------------------------ Game Variants
+func _ensure_bones() -> void:
+	if bones or "bones" not in GameState.unlocked_games:
+		return
+	bones = BonesGame.new()
+	bones.name = "Bones"
+	add_child(bones)
+	bones.changed.connect(func(): info_changed.emit())
+	bones.speak.connect(func(t):
+		speak.emit(t)
+		if GameState.debug:   # no dialogue in Play (DEBUG), so say it on the table instead
+			float_text(Data.lines(t)[0] if not Data.lines(t).is_empty() else "Need two dice", UiKit.DIM,
+					BonesGame.TRAY_POS + Vector3(0, 0.15, 0), 0.45))
+	bones.popup.connect(func(text, col, at): float_text(text, col, at, 0.45))
+
+
+## The base game first, then its unlocked variants in the Games tab's order.
+func variants() -> Array:
+	var out := ["dice"]
+	for g in Data.games_in_order():
+		if str(Data.games[g].get("variant_of", "")) == GAME and g in GameState.unlocked_games and g == "bones":
+			out.append(g)
+	return out
+
+
+func _root_of(v: String) -> Node3D:
+	return bones if v == "bones" else _base
+
+
+## Puts a variant's things in place (shown) or out of the way (hidden, far below the table so its
+## colliders and click boxes can't be hit).
+func _park(n: Node3D, away: bool) -> void:
+	if n == null:
+		return
+	n.visible = not away
+	n.position = Vector3(0, -30, 0) if away else Vector3.ZERO
+
+
+## dir +1 = the right arrow (next), -1 = left (previous).
+func switch_variant(dir: int) -> void:
+	var list := variants()
+	if list.size() < 2 or _switching or rolling or (bones and bones.rolling):
+		return
+	var next: String = list[(list.find(variant) + dir + list.size()) % list.size()]
+	var old_root := _root_of(variant)
+	var new_root := _root_of(next)
+	_switching = true
+	if variant == "dice":
+		_clear_dice()
+	elif bones:
+		bones.tidy()
+	variant = next
+	GameState.flags["dice_variant"] = next
+	# the old one flies off opposite the arrow; the new one flies in from the arrow's side
+	new_root.visible = true
+	new_root.position = Vector3(FLY * dir, 0, 0)
+	var t := create_tween().set_parallel(true)
+	t.tween_property(old_root, "position:x", -FLY * dir, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.tween_property(new_root, "position:x", 0.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.12)
+	refocus.emit()
+	_build_ui()
+	info_changed.emit()
+	await t.finished
+	_park(old_root, true)
+	_switching = false
+
+
+func display_name() -> String:
+	return Data.game_name(variant)
+
+
+func make_focus_ui() -> Control:
+	_ui = Control.new()
+	_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_ui()
+	return _ui
+
+
+## Arrows and variant names (when there's more than one), plus the variant's own panel.
+func _build_ui() -> void:
+	if not is_instance_valid(_ui):
+		return
+	for c in _ui.get_children():
+		c.queue_free()
+	var list := variants()
+	if list.size() > 1:
+		for dir in [-1, 1]:
+			var b := UiKit.button("<" if dir < 0 else ">", switch_variant.bind(dir), 40)
+			b.custom_minimum_size = Vector2(56, 96)
+			UiKit.anchor(b, 0.0 if dir < 0 else 1.0, 0.45, Vector2(20 if dir < 0 else -76, -48))
+			b.tooltip_text = "Switch game"
+			_ui.add_child(b)
+		var names := HBoxContainer.new()
+		names.add_theme_constant_override("separation", 18)
+		UiKit.anchor(names, 0.5, 0.0, Vector2(0, 70), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_END)
+		names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for g in list:
+			names.add_child(UiKit.label(Data.game_name(g).to_upper(), 22 if g == variant else 16,
+					UiKit.GOLD if g == variant else UiKit.DIM))
+		_ui.add_child(names)
+	if variant == "bones" and bones:
+		_ui.add_child(bones.make_panel())
 
 
 ## Floor and walls. The right wall is low while dice fly in over it, then a tall gate closes it.
@@ -48,7 +178,7 @@ func _build_colliders() -> void:
 	pm.friction = 0.7
 	pm.bounce = 0.2
 	body.physics_material_override = pm
-	_tray.add_sibling(body)
+	_base.add_child(body)
 	var tall := 0.5
 	_add_box(body, Vector3(TRAY_W + 0.4, 0.04, TRAY_D + 0.4), Vector3(0, -0.01, 0))           # floor (top at y=0.01)
 	_add_box(body, Vector3(0.05, tall, TRAY_D + 0.1), Vector3(-TRAY_W / 2 - 0.025, tall / 2, 0))  # left
@@ -72,11 +202,23 @@ func _add_box(body: StaticBody3D, size: Vector3, pos: Vector3) -> CollisionShape
 
 
 # ------------------------------------------------------------------ interaction
-func on_clicked(_collider: Node) -> void:
+func on_clicked(collider: Node) -> void:
+	if variant == "bones" and bones:
+		if focused:
+			bones.clicked(collider)
+		else:
+			enter_focus()
+		return
 	on_action()
 
 
 func on_action() -> void:
+	if variant == "bones" and bones:
+		if focused:
+			bones.roll()
+		else:
+			enter_focus()
+		return
 	if focused:
 		roll()
 	elif not rolling:
@@ -95,17 +237,40 @@ func open_menu() -> void:
 	ui_opened.emit(menu)
 
 
+func focus_input(ev: InputEvent) -> bool:
+	if ev.is_action_pressed("move_left") or ev.is_action_pressed("move_right"):
+		switch_variant(-1 if ev.is_action_pressed("move_left") else 1)
+		return true
+	if variant == "bones" and bones and ev is InputEventKey and ev.pressed and not ev.echo \
+			and ev.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		bones.payout()
+		return true
+	return false
+
+
+func can_leave_focus() -> bool:
+	return not _switching and not rolling and not (bones and bones.rolling)
+
+
 func focus_view() -> Dictionary:
+	if variant == "bones" and bones:
+		return bones.focus_view()
 	# Straight down over the tray. Screen right = +X, so dice thrown from +X come in from the right.
 	# Slightly toward the player so the HUD panel (bottom-left) doesn't cover the tray.
 	return {"pos": Vector3(0, TABLE_Y + 0.84, TRAY_POS.z + 0.025), "rot": Vector3(-90, 0, 0), "fov": 52.0}
 
 
 func focus_hint() -> String:
+	if variant == "bones":
+		return "Click two dice to choose them  -  Space: roll  -  Enter: pay out  -  < >: switch game  -  Esc: step back"
+	if variants().size() > 1:
+		return "Click the tray (or Space) to roll  -  < >: switch game  -  Esc to step back"
 	return "Click the tray (or Space) to roll  -  Esc to step back"
 
 
 func action_hint() -> String:
+	if variant == "bones":
+		return "Click the table or press Space to play Bones"
 	return "Click the tray or press Space to choose dice"
 
 
@@ -151,7 +316,7 @@ func _throw(kind: String) -> void:
 	d.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
 	d.linear_velocity = Vector3(randf_range(-2.4, -1.5), randf_range(0.1, 0.5), randf_range(-0.5, 0.5))
 	d.angular_velocity = Vector3(randf_range(-30, 30), randf_range(-30, 30), randf_range(-30, 30))
-	add_child(d)
+	_base.add_child(d)
 	_dice.append(d)
 
 
@@ -211,7 +376,7 @@ func _label_die(d: Die, v: int) -> void:
 	l.no_depth_test = true
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	l.position = d.position + Vector3(0.035, 0.05, -0.03)
-	add_child(l)
+	_base.add_child(l)
 	_labels.append(l)
 
 
@@ -230,6 +395,8 @@ func _tray_top(h: float) -> Vector3:
 
 # ------------------------------------------------------------------ panel
 func get_info() -> Array:
+	if variant == "bones" and bones:
+		return bones.get_info()
 	var sel := _usable_selection()
 	var owned := 0
 	for k in DiceMenu.KINDS:

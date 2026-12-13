@@ -219,9 +219,9 @@
    "rank": "K",
    "max_copies": 4,
    "linked_game": "(game variant)",
-   "effect_summary": "",
+   "effect_summary": "Unlocks Bones (a Dice variant). More copies do nothing yet",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "a_hearts": {
    "id": "a_hearts",
@@ -1615,10 +1615,10 @@
    "id": "bones",
    "name": "Bones",
    "order": 3,
-   "unlocked_by": "TBD",
-   "status": "Planned",
+   "unlocked_by": "k_hearts",
+   "status": "Built",
    "variant_of": "dice",
-   "notes": "Craps-like; K of a suit unlocks the die?"
+   "notes": "Dice variant (switch with the arrows in the Dice close-up). Roll a pair: the total goes into the bank; a 7 busts it. Pay out any time. Buy-in = the Dice ante for the two dice."
   },
   "yacht": {
    "id": "yacht",
@@ -2072,6 +2072,24 @@
    "stat": "returns_ante",
    "value": 1,
    "notes": "1 = wins and pushes give the wager back (normal Blackjack). Exception to the winnings-only rule"
+  },
+  {
+   "game": "bones",
+   "stat": "point_value",
+   "value": 1,
+   "notes": "Cash added to the bank per point rolled (bank += dice total x this)"
+  },
+  {
+   "game": "bones",
+   "stat": "bust_total",
+   "value": 7,
+   "notes": "Rolling this total busts: the bank is lost"
+  },
+  {
+   "game": "bones",
+   "stat": "returns_ante",
+   "value": 0,
+   "notes": "1 = paying out also gives the buy-in back. Game-wide rule: 0 (winnings only)"
   }
  ],
  "dialogue": [
@@ -2218,6 +2236,14 @@
    "speaker": "man",
    "text": "The suit of strength. Power. If you're looking for bigger payouts, grab some Spades.",
    "notes": "First Spades card pulled from a pack (same line as the 2 of Spades scene)"
+  },
+  {
+   "id": "bones_one_die",
+   "trigger": "bones_one_die",
+   "order": 1,
+   "speaker": "man",
+   "text": "Gonna need another die for that, mate.",
+   "notes": "Bones: you tried to roll with only one die. Repeats every time"
   }
  ],
  "locked_modifiers": [

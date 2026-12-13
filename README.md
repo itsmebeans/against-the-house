@@ -206,3 +206,20 @@ It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that pr
 - Dice roll on their own physics layer (2), so they and the tray walls never block clicks.
 - The d6 face layout and d20 numbering come from `tools/blender/build_props.py`, which also writes `art/models/d20_faces.json` (face normals for reading the top face).
 - Changing dice colours: edit `DICE` in `tools/make_textures.py` and `DICE_COLORS` in `scripts/autoload/data.gd` (the menu icons).
+
+### Game Variants
+
+- A variant (Games tab: `variant_of` = the base game, e.g. Bones → `dice`) has no station of its own; it lives inside its base game's station.
+- Switch only in the close-up: the `<` / `>` buttons (or A / D, arrow keys). The current game's things fly off opposite the arrow and the next one's fly in from that side. The game names at the top show which one is active.
+- The table shows the last one used (the `dice_variant` flag, saved).
+- `DiceStation.variants()` lists the base game and its unlocked variants. A variant is a Node3D (e.g. `BonesGame`) that the station hosts; the one not in use is parked below the table, out of view and unclickable.
+
+### Bones (Dice variant)
+
+- Unlocked by the King of Hearts (`unlocked_by` = `k_hearts`). More copies do nothing yet; there are no modifiers yet.
+- A small tray (`bones_tray.glb`, `build_props.py -- bones_tray`) and, on the table below it, a row of every die you own (copies of each suit's 6, the Dice game's unlocks) in suit order, always centred.
+- Click two dice in the row to choose them; the chosen two are lifted onto gold plates. The first two are chosen to start.
+- The first roll of a run pays the buy-in: the Dice game's ante for those two dice. Each roll adds the total x `point_value` to the bank. Rolling `bust_total` (7) busts: the bank is lost. Payout (Enter) banks it as cash any time and ends the run.
+- With fewer than two dice he says the `bones_one_die` line ("Gonna need another die for that, mate."), every time.
+- An open bank is paid out if the table is rebuilt (e.g. a new game unlocks).
+- Test: `godot --path . -- --bonestest=<folder>` (Play (DEBUG) start, never saves). It checks the bank and cash after every roll and prints the mismatches.

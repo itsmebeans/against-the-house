@@ -158,7 +158,7 @@ func refresh_station() -> void:
 	_station_panel.visible = s != null
 	if s == null:
 		return
-	_station_title.text = Data.game_name(s.game_id).to_upper()
+	_station_title.text = s.display_name().to_upper()
 	for ch in _station_rows.get_children():
 		ch.queue_free()
 	var rows := s.get_info()
