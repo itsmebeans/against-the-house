@@ -112,6 +112,7 @@ static func owned_kinds() -> Array:
 func build_row() -> void:
 	for r in _row:
 		r.die.queue_free()
+		r.tag.queue_free()
 	_row = []
 	var kinds := owned_kinds()
 	var step := minf(ROW_STEP, ROW_MAX_W / maxf(kinds.size() - 1, 1))
@@ -138,11 +139,49 @@ func build_row() -> void:
 		plate.position = Vector3(0, -Die.D6_SIZE / 2 + 0.0005, 0)
 		plate.visible = false
 		d.add_child(plate)
-		_row.append({"kind": kinds[i], "die": d, "plate": plate})
+		var tag := _cost_tag(kinds[i])
+		tag.position = Vector3(d.position.x, TABLE_Y + 0.105, ROW_Z)
+		add_child(tag)
+		_row.append({"kind": kinds[i], "die": d, "plate": plate, "tag": tag})
 	chosen = []
 	for i in mini(2, _row.size()):
 		chosen.append(i)
 	_show_choice()
+
+
+## What rolling this die costs, floating over it while it's chosen: "$3" for a basic die, or 1 of its
+## Minor currency (icon in the suit's colour + amount) - the Dice game's ante_basic / ante_minor.
+func _cost_tag(kind: String) -> Node3D:
+	var tag := Node3D.new()
+	var cur := Die.ante_currency(kind)
+	var amount := GameState.stat("dice", "ante_basic" if cur == "cash" else "ante_minor")
+	var l := Label3D.new()
+	l.font_size = 48
+	l.pixel_size = 0.0007
+	l.outline_size = 12
+	l.outline_modulate = Color(0, 0, 0, 0.9)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	tag.add_child(l)
+	if cur == "cash":
+		l.text = "$" + Data.format_amount(amount)
+		l.modulate = UiKit.CASH_GREEN
+	else:
+		l.text = Data.format_amount(amount)
+		l.modulate = Color.WHITE
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.position.x = 0.002
+		var icon := Sprite3D.new()
+		icon.texture = Data.currency_icon(cur)
+		icon.modulate = UiKit.currency_tint(cur)
+		icon.pixel_size = 0.0006
+		icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		icon.no_depth_test = true
+		icon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		icon.position.x = -0.016
+		tag.add_child(icon)
+	return tag
 
 
 func _show_choice() -> void:
@@ -151,6 +190,7 @@ func _show_choice() -> void:
 		_row[i].plate.visible = on
 		_row[i].die.position.y = TABLE_Y + Die.D6_SIZE / 2 + (0.012 if on else 0.001)
 		_row[i].die.visible = not (on and not _dice.is_empty())   # it's in the tray
+		_row[i].tag.visible = on and _row[i].die.visible
 	changed.emit()
 
 
@@ -196,8 +236,8 @@ func buy_in() -> Array:
 
 # ------------------------------------------------------------------ playing
 func roll() -> void:
-	if rolling or GameState.ended:
-		return
+	if rolling or GameState.ended or counter.resetting:
+		return   # not while the counter runs back to 0 (bust or cash-out)
 	if _row.size() < 2 or chosen.size() < 2:
 		speak.emit("bones_one_die")       # repeatable
 		return
@@ -275,7 +315,7 @@ func _finish() -> void:
 		popup.emit("BUST", UiKit.BAD, at)
 		bank = 0.0
 		in_run = false
-		counter.show_value(0)
+		counter.bust()
 	else:
 		var add := total * GameState.stat(GAME, "point_value")
 		bank += add
@@ -287,8 +327,8 @@ func _finish() -> void:
 
 ## The lever: pulled any time you're not mid-roll. With a bank, it pays out.
 func pull_lever() -> void:
-	if rolling or counter.is_lever_moving():
-		return
+	if rolling or counter.resetting or counter.is_lever_moving():
+		return   # not during a roll
 	if in_run:
 		payout()
 	else:

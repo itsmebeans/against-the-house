@@ -113,7 +113,7 @@ Hovering a card shows a framed felt panel, the same look as the trays. It's `art
 
 ### Colours
 
-- Cash's icon is bright green everywhere (`UiKit.currency_tint()`); Blood's is red.
+- Cash's icon is bright green everywhere (`UiKit.currency_tint()`). The Minor Arcana currencies take their suit's colour (from `linked_suit` in the Currencies tab): Glass = Cups, Steel = Swords, Blood = Pentacles, Karma = Wands.
 - Suit names in menus take the suit's colour: pack names, card names, Dice menu rows (`UiKit.suit_ui_color()`, `UiKit.suit_in()`). Spades stays light, because black doesn't read on dark wood.
 - In his dialogue, suit names are bold and in the suit's colour; Spades is black with a light outline (`UiKit.suit_bbcode(text, true)`).
 
@@ -232,11 +232,13 @@ It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that pr
   - **the tray** (`bones_tray.glb`);
   - **a row of every die you own** (copies of each suit's 6, the Dice game's unlocks), in suit order, always centred.
 - The camera leans over at an angle so the counter's window faces you.
-- Click two dice in the row to choose them; the chosen two are lifted onto gold plates.
+- Click two dice in the row to choose them; the chosen two are lifted onto gold plates, with their cost floating over them: `$3` (`ante_basic`) for a basic die, or 1 of its Minor currency (`ante_minor`, icon in the suit's colour) for a Minor die.
 - Clicking the tray is the only way to roll. The first roll of a run pays the buy-in (the Dice game's ante for those two dice).
 - Each roll adds total x `point_value` to the bank. Each wheel turns once around, then on to its digit, left to right, in about a second.
-- Rolling `bust_total` (7) busts: "BUST" and the wheels run back to 0.
-- The lever with the red bulb cashes out: it comes down, the wheels spin and cascade to 00000, and it slowly rises again.
+- Rolling `bust_total` (7) busts: "BUST", the wheels run back to 0 and the red bulb flashes.
+- The red bulb is lit only while there's a bank.
+- No rolling while the counter runs back to 0 (bust or cash-out); no lever during a roll.
+- The lever with the red bulb cashes out: it comes down, the wheels spin and cascade to 00000, and it slowly rises again. The wheels and the lever finish together (1.8 s); the bulb stays lit until then.
 - With fewer than two dice he says the `bones_one_die` line, every time.
 - An open bank is paid out if the table is rebuilt (e.g. a new game unlocks).
 - Art: `python tools/make_textures.py counter` (pewter, digit strip, darker tray wood), then `blender ... build_props.py -- bones_counter`. The 5 digit wheels are built in Godot (`tally_counter.gd`) so they can spin. Keep the sizes in step between the two.

@@ -1138,6 +1138,12 @@ func _run_bones_test(dir: String) -> void:
 	print("BONES row ", b._row.map(func(r): return r.kind), " chosen ", b.chosen_kinds())
 	b.choose(3)                          # swap one for the diamonds die
 	print("BONES after choosing #3: ", b.chosen_kinds(), " buy-in ", b.buy_in())
+	b.choose(5)                          # the Cups die: 1 Glass
+	await get_tree().create_timer(0.2).timeout
+	await _shot(dir, "b5b_minor_tag")
+	b.choose(3)
+	b.choose(1)
+	print("BONES back to ", b.chosen_kinds())
 	await _shot(dir, "b5_row")
 	# real clicks: the tray rolls, the lever cashes out
 	var tray_hit := world.pick(_to_viewport(_to_screen(st.to_global(BonesGame.TRAY_POS + Vector3(0.1, 0.02, 0)))))
@@ -1165,6 +1171,51 @@ func _run_bones_test(dir: String) -> void:
 		await get_tree().create_timer(1.3).timeout
 		await _shot(dir, "c5_lever_back")
 		print("BONES lever paid %.0f (bank %.0f), counter %s, lever angle %.2f" % [GameState.currencies.cash - c0, bk, b.counter.shown(), b.counter.lever.rotation.x])
+	# locks: no rolling while the counter resets; no lever during a roll; the bulb follows the bank
+	GameState.add_currency("cash", 0)
+	var bulb_log := []
+	b.roll()
+	b.pull_lever()                        # mid-roll: must do nothing
+	bulb_log.append("lever mid-roll moved %s" % b.counter.is_lever_moving())
+	while b.rolling:
+		await get_tree().process_frame
+	await get_tree().create_timer(1.1).timeout
+	bulb_log.append("after roll bank %d bulb %s" % [int(b.bank), b.counter.is_bulb_lit()])
+	if b.in_run:
+		b.pull_lever()
+		await get_tree().create_timer(0.3).timeout
+		b.roll()                          # during the cash-out: must not roll
+		bulb_log.append("roll during cash-out rolled %s, bulb %s" % [b.rolling, b.counter.is_bulb_lit()])
+		await get_tree().create_timer(1.2).timeout
+		bulb_log.append("at 1.5 s bulb %s lever %.2f" % [b.counter.is_bulb_lit(), b.counter.lever.rotation.x])
+		await get_tree().create_timer(0.5).timeout
+		bulb_log.append("at 2.0 s bulb %s lever %.2f shows %s resetting %s" % [b.counter.is_bulb_lit(),
+				b.counter.lever.rotation.x, b.counter.shown(), b.counter.resetting])
+	# force a bust to watch the flash
+	b.in_run = true
+	b.bank = 25
+	b.counter.show_value(25, false)
+	b.counter.bust()
+	var flashes := 0
+	var was: bool = b.counter.is_bulb_lit()
+	var t0 := Time.get_ticks_msec()
+	var shot_done := false
+	while b.counter.resetting:
+		if b.counter.is_bulb_lit() != was:
+			flashes += 1
+			was = not was
+		if not shot_done and Time.get_ticks_msec() - t0 > 300:
+			b.roll()
+			bulb_log.append("roll during bust rolled %s" % b.rolling)
+			await _shot(dir, "c6_bust_flash")
+			shot_done = true
+		await get_tree().process_frame
+	bulb_log.append("bust: %d bulb changes in %d ms, bulb now %s, shows %s" % [flashes, Time.get_ticks_msec() - t0,
+			b.counter.is_bulb_lit(), b.counter.shown()])
+	b.in_run = false
+	b.bank = 0
+	for line in bulb_log:
+		print("BONES ", line)
 	# play: roll until bust or 5 banked rolls, check the bank; then pay out
 	var bad := 0
 	var runs := 0
@@ -1173,6 +1224,9 @@ func _run_bones_test(dir: String) -> void:
 	for r in 30:
 		var cash0: float = GameState.currencies.cash
 		var bank0 := b.bank
+		while b.counter.resetting:        # rolls wait for a cash-out / bust to finish
+			await get_tree().process_frame
+		var cash0b: float = GameState.currencies.cash
 		var was_run := b.in_run
 		b.roll()
 		while b.rolling:
@@ -1180,7 +1234,7 @@ func _run_bones_test(dir: String) -> void:
 		var tot: int = b.last_values.reduce(func(a, v): return a + v, 0)
 		var buy := 0.0 if was_run else float(b.buy_in().filter(func(c): return c[0] == "cash").map(func(c): return c[1]).reduce(func(a, v): return a + v, 0.0))
 		var want_bank := 0.0 if tot == 7 else bank0 + tot
-		if not is_equal_approx(b.bank, want_bank) or not is_equal_approx(GameState.currencies.cash, cash0 - buy):
+		if not is_equal_approx(b.bank, want_bank) or not is_equal_approx(GameState.currencies.cash, cash0b - buy):
 			bad += 1
 		if r == 1:
 			await _shot(dir, "b6_rolled")

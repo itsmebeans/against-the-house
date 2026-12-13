@@ -88,8 +88,11 @@ static func currency_tint(id: String) -> Color:
 	match id:
 		"cash":
 			return CASH_GREEN
-		"blood":
-			return Color(1, 0.38, 0.38)
+	# the Minor Arcana currencies take their suit's colour (Glass = Cups, Steel = Swords, Blood = Pentacles,
+	# Karma = Wands), a little lighter so they read on the dark HUD
+	var suit := str(Data.currencies.get(id, {}).get("linked_suit", ""))
+	if suit in ["cups", "swords", "pentacles", "wands"]:
+		return Data.suit_color(suit).lightened(0.2)
 	return Color.WHITE
 
 

@@ -360,7 +360,7 @@ def build_bones_tray():
 # Written in Godot coordinates (x right, y up, z toward the player) - G() converts to Blender's.
 # Keep in step with scripts/world/tally_counter.gd.
 CTR_W, CTR_H, CTR_D = 0.30, 0.15, 0.15        # body
-CTR_PLATE = 0.012                             # base plate thickness
+CTR_PLATE = 0.0                               # no base plate: it sits right on the table
 CTR_WIN_Y = CTR_PLATE + 0.088                 # window / wheel axis height
 CTR_WIN_W, CTR_WIN_H = 0.232, 0.038           # window opening
 CTR_PIVOT = (CTR_W / 2 + 0.022, CTR_PLATE + 0.075, 0.0)   # the lever's pivot
@@ -421,8 +421,6 @@ def build_bones_counter():
         v.co = G(v.co.x * CTR_W, CTR_PLATE + (v.co.z + 0.5) * CTR_H, -v.co.y * CTR_D)
     bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.018, segments=3, affect="EDGES", profile=0.5)
     reproject_uv(bm, 6.0)
-    # base plate, a little bigger, slightly bevelled
-    gbox(bm, 0, CTR_PLATE / 2, 0.004, CTR_W + 0.04, CTR_PLATE, CTR_D + 0.05, 0, 6.0)
     # window: dark backing just proud of the front, then a raised frame around it
     fz = CTR_D / 2
     gbox(bm, 0, CTR_WIN_Y, fz + 0.0006, CTR_WIN_W, CTR_WIN_H, 0.0012, 1)

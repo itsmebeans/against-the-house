@@ -3,11 +3,15 @@ extends Node3D
 ## The Bones bank: an old pewter tally counter (art/models/bones_counter.glb) with 5 digit wheels and a
 ## pull lever with a red bulb on its right side.
 ##   show_value(n): every wheel turns once around, then keeps going to its digit - left to right, ~1 s.
-##   pull(): the lever comes down, the wheels spin and cascade to 0-0-0-0-0, the lever slowly rises.
+##   pull(): the lever comes down, the wheels spin and cascade to 0-0-0-0-0, the lever slowly rises - the
+##           wheels and the lever finish together; the bulb stays lit until then.
+##   bust(): the wheels run back to 0 while the bulb flashes.
+## The red bulb is lit while there's a bank (show_value > 0). resetting is true during pull() / bust():
+## no rolling then (BonesGame checks it).
 ## Sizes are in step with build_bones_counter() in tools/blender/build_props.py.
 
 const DIGITS := 5
-const WIN_Y := 0.012 + 0.088        # wheel axis height (CTR_WIN_Y)
+const WIN_Y := 0.088                # wheel axis height (CTR_WIN_Y; no base plate)
 const FRONT_Z := 0.15 / 2           # body front (CTR_D / 2)
 const RADIUS := 0.045
 const WHEEL_W := 0.04
@@ -25,12 +29,29 @@ var _wheels: Array[MeshInstance3D] = []
 var _angle: Array[float] = []
 var _spin: Tween
 var _lever_t: Tween
+var _flash: Tween
+var resetting := false
+var _bulb: MeshInstance3D
+var _bulb_lit: StandardMaterial3D
+var _bulb_dark: StandardMaterial3D
+const RESET_TIME := 1.8             # a cash-out: lever down, wheels to 0 and lever back up, together
 
 
 func _ready() -> void:
 	var model := Props.spawn("res://art/models/bones_counter.glb")
 	add_child(model)
 	lever = model.find_child("Lever", true, false)
+	_bulb = lever as MeshInstance3D if lever is MeshInstance3D else lever.find_children("*", "MeshInstance3D", true, false)[0]
+	_bulb_lit = StandardMaterial3D.new()
+	_bulb_lit.albedo_color = Color(0.95, 0.1, 0.06)
+	_bulb_lit.roughness = 0.25
+	_bulb_lit.emission_enabled = true
+	_bulb_lit.emission = Color(1.0, 0.12, 0.06)
+	_bulb_lit.emission_energy_multiplier = 2.5
+	_bulb_dark = StandardMaterial3D.new()
+	_bulb_dark.albedo_color = Color(0.28, 0.04, 0.03)
+	_bulb_dark.roughness = 0.3
+	set_bulb(false)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = load("res://art/textures/counter_digits.png")
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
@@ -92,9 +113,19 @@ func _digits(n: int) -> Array:
 	return out
 
 
+## The bulb (surface 1 of the lever, "LeverBulb" in Blender).
+func set_bulb(on: bool) -> void:
+	_bulb.set_surface_override_material(1, _bulb_lit if on else _bulb_dark)
+
+
+func is_bulb_lit() -> bool:
+	return _bulb.get_surface_override_material(1) == _bulb_lit
+
+
 ## Every wheel goes round once, then on to its digit; left to right; about a second in all.
 func show_value(n: int, animate := true) -> void:
 	value = clampi(n, 0, 99999)
+	set_bulb(value > 0)
 	var ds := _digits(value)
 	if _spin:
 		_spin.kill()
@@ -115,20 +146,47 @@ func show_value(n: int, animate := true) -> void:
 ## Cash out: the lever comes down, the wheels spin and cascade down to 0-0-0-0-0, the lever slowly rises.
 func pull() -> void:
 	value = 0
+	resetting = true
 	if _lever_t:
 		_lever_t.kill()
 	_lever_t = create_tween()
 	_lever_t.tween_property(lever, "rotation:x", PULL_ANGLE, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_lever_t.tween_interval(0.08)
-	_lever_t.tween_property(lever, "rotation:x", 0.0, 1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_lever_t.tween_property(lever, "rotation:x", 0.0, RESET_TIME - 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# the bulb stays as it is (lit, with a bank) until the lever is back and the wheels read 0
+	_lever_t.tween_callback(func():
+		set_bulb(false)
+		resetting = false)
 	if _spin:
 		_spin.kill()
 	_spin = create_tween().set_parallel(true)
+	var start := 0.18
+	var gap := CASCADE * 1.5
+	var dur := RESET_TIME - start - gap * (DIGITS - 1)   # the last wheel stops as the lever comes to rest
 	for i in DIGITS:
 		var to := _spin_to(_wheels[i].rotation.x, 0, 2)
 		_angle[i] = to
-		_spin.tween_property(_wheels[i], "rotation:x", to, 1.1).set_delay(0.18 + i * CASCADE * 1.5) \
+		_spin.tween_property(_wheels[i], "rotation:x", to, dur).set_delay(start + i * gap) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## Bust: the wheels run back to 0 while the bulb flashes on and off.
+func bust() -> void:
+	resetting = true
+	show_value(0)
+	set_bulb(true)
+	if _flash:
+		_flash.kill()
+	_flash = create_tween()
+	var flashes := 5
+	for k in flashes:
+		_flash.tween_callback(set_bulb.bind(false))
+		_flash.tween_interval(0.1)
+		_flash.tween_callback(set_bulb.bind(true))
+		_flash.tween_interval(0.1)
+	_flash.tween_callback(func():
+		set_bulb(false)
+		resetting = false)
 
 
 func is_lever_moving() -> bool:
