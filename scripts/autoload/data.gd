@@ -105,6 +105,12 @@ func suit_color(suit: String) -> Color:
 
 
 ## Icon texture for a card (suit icon, or the Major Arcana's own icon).
+## The card's full face, in The Fool's style (art/textures/cards/<card id>.png, from tools/make_textures.py).
+func card_texture(id: String) -> Texture2D:
+	var path := "res://art/textures/cards/%s.png" % id
+	return load(path) if ResourceLoader.exists(path) else null
+
+
 func card_icon(id: String) -> Texture2D:
 	var c := card(id)
 	if c.get("type") == "major":

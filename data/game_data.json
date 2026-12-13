@@ -1707,7 +1707,7 @@
    "id": "basic",
    "name": "Basic Pack",
    "cost_currency": "cash",
-   "cost": 25,
+   "cost": 10,
    "cost2_currency": "",
    "cost2": "",
    "slots": "basic;basic;basic",
@@ -1719,49 +1719,49 @@
    "id": "suited_hearts",
    "name": "Hearts Pack",
    "cost_currency": "cash",
-   "cost": 60,
+   "cost": 25,
    "cost2_currency": "",
    "cost2": "",
    "slots": "basic:hearts;basic;basic",
-   "unlocked_by": "",
+   "unlocked_by": "suit:hearts",
    "order": 2,
-   "notes": "1 guaranteed Hearts"
+   "notes": "1 guaranteed Hearts. Unlocks when you collect your first Hearts card"
   },
   "suited_spades": {
    "id": "suited_spades",
    "name": "Spades Pack",
    "cost_currency": "cash",
-   "cost": 60,
+   "cost": 25,
    "cost2_currency": "",
    "cost2": "",
    "slots": "basic:spades;basic;basic",
-   "unlocked_by": "",
+   "unlocked_by": "suit:spades",
    "order": 3,
-   "notes": "1 guaranteed Spades"
+   "notes": "1 guaranteed Spades. Unlocks when you collect your first Spades card"
   },
   "suited_diamonds": {
    "id": "suited_diamonds",
    "name": "Diamonds Pack",
    "cost_currency": "cash",
-   "cost": 60,
+   "cost": 25,
    "cost2_currency": "",
    "cost2": "",
    "slots": "basic:diamonds;basic;basic",
-   "unlocked_by": "",
+   "unlocked_by": "suit:diamonds",
    "order": 4,
-   "notes": "1 guaranteed Diamonds"
+   "notes": "1 guaranteed Diamonds. Unlocks when you collect your first Diamonds card"
   },
   "suited_clubs": {
    "id": "suited_clubs",
    "name": "Clubs Pack",
    "cost_currency": "cash",
-   "cost": 60,
+   "cost": 25,
    "cost2_currency": "",
    "cost2": "",
    "slots": "basic:clubs;basic;basic",
-   "unlocked_by": "",
+   "unlocked_by": "suit:clubs",
    "order": 5,
-   "notes": "1 guaranteed Clubs"
+   "notes": "1 guaranteed Clubs. Unlocks when you collect your first Clubs card"
   },
   "minor_cups": {
    "id": "minor_cups",
@@ -1815,12 +1815,12 @@
    "id": "major",
    "name": "Major Arcana Pack",
    "cost_currency": "cash",
-   "cost": 500,
+   "cost": 100,
    "cost2_currency": "",
    "cost2": "",
    "slots": "major;minor;minor|basic",
    "unlocked_by": "",
-   "order": 10,
+   "order": 99,
    "notes": "1 Major, 1 Minor, 1 Minor or Basic"
   }
  },
@@ -1838,7 +1838,7 @@
    "notes": "Seconds per flip; each copy is 0.5s faster",
    "name": "Flip Speed",
    "format": "seconds",
-   "tooltip label": "Coin Flip: time per flip"
+   "tooltip label": "Coin Flip: Flip Speed"
   },
   {
    "card_id": "2_spades",
@@ -1853,7 +1853,7 @@
    "notes": "Heads pays coin value x this (plus the coin back)",
    "name": "Payout",
    "format": "ratio",
-   "tooltip label": "Coin Flip: heads payout"
+   "tooltip label": "Coin Flip: Payout Odds"
   },
   {
    "card_id": "2_diamonds",
@@ -1868,7 +1868,7 @@
    "notes": "Chance a win also drops cardboard",
    "name": "",
    "format": "",
-   "tooltip label": "Coin Flip: cardboard on a win"
+   "tooltip label": "Coin Flip:"
   },
   {
    "card_id": "2_clubs",
@@ -1883,7 +1883,7 @@
    "notes": "Chance the coin lands heads",
    "name": "Heads Chance",
    "format": "percent",
-   "tooltip label": "Coin Flip: chance of heads"
+   "tooltip label": "Coin Flip: Heads Chance"
   },
   {
    "card_id": "2_cups",
@@ -1898,7 +1898,7 @@
    "notes": "Flips on its own on any screen: every 10s / 7s / 4s / as soon as the last flip ends",
    "name": "Automation",
    "format": "auto",
-   "tooltip label": "Coin Flip: automatic flips"
+   "tooltip label": "Coin Flip: Automate"
   },
   {
    "card_id": "2_swords",
@@ -1913,7 +1913,7 @@
    "notes": "Fraction of ante returned on tails",
    "name": "",
    "format": "",
-   "tooltip label": "Coin Flip: refund on tails"
+   "tooltip label": "Coin Flip:"
   },
   {
    "card_id": "2_pentacles",
@@ -1928,7 +1928,7 @@
    "notes": "Penny > Nickel > Dime > Quarter > Golden Dollar. A flip costs the coin; the coin skin follows this",
    "name": "Coin Value",
    "format": "cash",
-   "tooltip label": "Coin Flip: coin value"
+   "tooltip label": "Coin Flip: Coin Value"
   },
   {
    "card_id": "2_wands",
@@ -1943,7 +1943,7 @@
    "notes": "Karma to force heads (0 = cannot cheat)",
    "name": "",
    "format": "",
-   "tooltip label": "Coin Flip: karma to force heads"
+   "tooltip label": "Coin Flip:"
   }
  ],
  "game_stats": [
@@ -2184,8 +2184,40 @@
    "trigger": "spades_explain",
    "order": 1,
    "speaker": "man",
-   "text": "The suit of strength. Power. If you're looking for bigger payouts, grab some Spades.",
+   "text": "The suit of strength. If you're looking for bigger payouts, grab some Spades.",
    "notes": "While you hold the 2 of Spades"
+  },
+  {
+   "id": "new_suit_hearts",
+   "trigger": "new_suit_hearts",
+   "order": 1,
+   "speaker": "man",
+   "text": "The suit of efficiency. Play more games, rack up more cash. Hearts are for the restless.",
+   "notes": "First Hearts card pulled from a pack"
+  },
+  {
+   "id": "new_suit_diamonds",
+   "trigger": "new_suit_diamonds",
+   "order": 1,
+   "speaker": "man",
+   "text": "The suit of greed. Earn sacred currencies that transcend cash. So pretty, Diamonds, eh?",
+   "notes": "First Diamonds card pulled from a pack"
+  },
+  {
+   "id": "new_suit_clubs",
+   "trigger": "new_suit_clubs",
+   "order": 1,
+   "speaker": "man",
+   "text": "The suit of consistency. Increase your odds to win. For the careful and cautions, collect Clubs.",
+   "notes": "First Clubs card pulled from a pack"
+  },
+  {
+   "id": "new_suit_spades",
+   "trigger": "new_suit_spades",
+   "order": 1,
+   "speaker": "man",
+   "text": "The suit of strength. Power. If you're looking for bigger payouts, grab some Spades.",
+   "notes": "First Spades card pulled from a pack (same line as the 2 of Spades scene)"
   }
  ],
  "locked_modifiers": [

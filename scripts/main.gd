@@ -139,6 +139,7 @@ func _build_ui() -> void:
 	bubble = SpeechBubble.new()
 	bubble.anchor_func = func(): return _to_screen(world.man.bubble_anchor())
 	_ui_root.add_child(bubble)
+	shop.bubble = bubble
 
 	if OS.is_debug_build():
 		debug_panel = DebugPanel.new()
@@ -725,12 +726,14 @@ func _run_screenshot_test(dir: String) -> void:
 	_set_mode(Mode.SHOP)
 	await get_tree().create_timer(1.0).timeout
 	await _shot(dir, "5_shop")
+	var scenes_before: int = shop.scenes_played
 	shop._buy("basic")
 	await get_tree().create_timer(0.3).timeout
 	shop._reveal_all()
-	await get_tree().create_timer(0.6).timeout
+	await get_tree().create_timer(1.2).timeout
 	await _shot(dir, "6_pack_open")
-	shop._opening.visible = false
+	print("DEBUG PACK: scenes played %d (expect 0), lines shown %d" % [shop.scenes_played - scenes_before, bubble.lines_shown])
+	shop._done_btn.pressed.emit()
 	_set_mode(Mode.TABLE)
 	for g in ["dice", "slots", "the_wheel"]:
 		GameState.unlock_game(g)
@@ -1097,6 +1100,53 @@ func _intro_test(dir: String) -> void:
 	_set_mode(Mode.TABLE)
 	await get_tree().create_timer(1.0).timeout
 	await _shot(dir, "0h_coin_on_table")
+	await _new_game_pack_test(dir)
+
+
+## New Game shop: only Basic and Major Arcana; a Basic Pack with no suits collected yet plays a New Suit
+## scene for each new suit, and unlocks those suits' packs.
+func _new_game_pack_test(dir: String) -> void:
+	_set_mode(Mode.SHOP)
+	await get_tree().create_timer(1.0).timeout
+	await _shot(dir, "0i_shop_start")
+	print("SHOP at start: ", GameState.unlocked_packs, " cash ", GameState.get_currency("cash"))
+	shop._buy("basic")
+	var cards: Array = shop._slots.map(func(st): return st.id)
+	var suits := {}
+	for id in cards:
+		suits[Data.card(id).suit] = true
+	await get_tree().create_timer(0.5).timeout
+	await _shot(dir, "0j_pack_face_down")
+	# flip the first by hand, the rest with Reveal All
+	shop._flip(shop._slots[0])
+	var shots := 0
+	var revealing_all := false
+	while true:
+		if shop.scene_active and bubble.is_talking():
+			await get_tree().create_timer(1.8).timeout
+			if shots == 0:
+				await _shot(dir, "0k_new_suit_scene")
+			shots += 1
+			bubble.advance()
+			await get_tree().create_timer(0.6).timeout
+			if shots == 1:
+				await _shot(dir, "0l_continue")
+			shop.press_continue()
+		elif not shop._busy:
+			if shop._slots.all(func(st): return st.revealed):
+				break
+			if not revealing_all:
+				revealing_all = true
+				shop._reveal_all()
+		await get_tree().process_frame
+	await get_tree().create_timer(0.5).timeout
+	await _shot(dir, "0m_pack_revealed")
+	print("PACK %s -> new suits %s, scenes played %d, packs now %s" % [cards, suits.keys(), shop.scenes_played,
+			GameState.unlocked_packs])
+	shop._done_btn.pressed.emit()
+	await get_tree().create_timer(0.3).timeout
+	await _shot(dir, "0n_shop_after")
+	_set_mode(Mode.TABLE)
 
 
 func _fake_click() -> InputEventMouseButton:

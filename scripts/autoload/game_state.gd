@@ -218,9 +218,20 @@ func _apply_unlocks(card_id: String) -> void:
 		var by := str(Data.games[gid].get("unlocked_by", ""))
 		if by == card_id or (by.begins_with("rank:") and by.substr(5) == rank):
 			unlock_game(gid)
+	# packs: by a card, or "suit:<suit>" = your first card of that suit
+	var suit := str(Data.card(card_id).get("suit", ""))
 	for pid in Data.packs:
-		if str(Data.packs[pid].get("unlocked_by", "")) == card_id:
+		var by := str(Data.packs[pid].get("unlocked_by", ""))
+		if by == card_id or (by.begins_with("suit:") and by.substr(5) == suit):
 			unlock_pack(pid)
+
+
+## Have you collected any card of this suit?
+func has_suit(suit: String) -> bool:
+	for id in copies:
+		if int(copies[id]) > 0 and str(Data.card(id).get("suit", "")) == suit:
+			return true
+	return false
 
 
 func unlock_game(id: String) -> void:

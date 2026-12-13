@@ -165,6 +165,23 @@ def fool_card():
 
 
 SUIT_RGB = {"hearts": (219, 33, 46), "diamonds": (245, 115, 26), "spades": (31, 31, 38), "clubs": (31, 51, 140)}
+# Minor Arcana suits, same layout (colours from Data.SUIT_COLORS)
+MINOR_RGB = {"cups": (199, 56, 219), "swords": (110, 114, 128), "pentacles": (158, 26, 31), "wands": (92, 107, 245)}
+ROMAN = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI",
+         "XVII", "XVIII", "XIX", "XX", "XXI"]
+
+
+def major_card(n):
+    """A Major Arcana face in The Fool's style: purple, gold inner border, its icon, its numeral at the top. 64x88."""
+    im = Image.new("RGBA", (64, 88), (58, 24, 120, 255))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 63, 87], outline=(20, 10, 30))
+    d.rectangle([3, 3, 60, 84], outline=(230, 200, 90))
+    icon = Image.open(os.path.join(ICONS, "major", "major_%02d.png" % n)).convert("RGBA")
+    icon = icon.resize((48, 48), Image.Resampling.NEAREST)
+    im.alpha_composite(icon, (8, 24))
+    _pixel_text(d, (32, 7), ROMAN[n], 12, (230, 200, 90), anchor="mt")
+    return im.convert("RGB")
 RANKS = ["a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "j", "q", "k"]
 
 
@@ -198,7 +215,7 @@ def _pixel_text(d, xy, text, size, fill, anchor="la"):
 def playing_card(rank, suit):
     """Standard card in the same layout as The Fool: dark outline, coloured inner border,
     big centre icon, rank in the corners. 64x88."""
-    rgb = SUIT_RGB[suit]
+    rgb = SUIT_RGB.get(suit) or MINOR_RGB[suit]
     court = rank in ("j", "q", "k")
     im = Image.new("RGBA", (64, 88), (236, 226, 204, 255))
     d = ImageDraw.Draw(im)
@@ -323,7 +340,12 @@ def main():
     coin_faces().save(os.path.join(OUT, "coin_faces.png"))
     card_back().save(os.path.join(OUT, "card_back.png"))
     card_front().save(os.path.join(OUT, "card_front.png"))
-    fool_card().save(os.path.join(OUT, "card_fool.png"))
+    major_card(0).save(os.path.join(OUT, "card_fool.png"))
+    for n in range(22):
+        major_card(n).save(os.path.join(OUT, "cards", "major_%02d.png" % n))
+    for suit in MINOR_RGB:
+        for rank in RANKS:
+            playing_card(rank, suit).save(os.path.join(OUT, "cards", f"{rank}_{suit}.png"))
     fabric((58, 48, 36)).save(os.path.join(OUT, "coat.png"))
     fabric((24, 22, 22), var=6).save(os.path.join(OUT, "hat.png"))
     fabric((26, 26, 30), var=8).save(os.path.join(OUT, "metal_dark.png"))

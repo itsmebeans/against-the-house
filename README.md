@@ -76,6 +76,22 @@ A station is `watched` only while you're at it, looking at the table. `main.gd` 
 - When you arrive mid-round, `_on_watched_changed(true)` restarts that round with its animation, so nothing looks missed.
 - Coin Flip runs each flip on a timer and works out the coin's pose from it, so it can run unseen.
 
+### Pack Shop
+
+- The shop shows only unlocked packs. At the start that's Basic Pack ($10), first, and Major Arcana Pack ($100), last.
+- Suit packs ($25) unlock with your first card of that suit (`unlocked_by` `suit:<suit>` in the Packs tab).
+- Minor packs still unlock with their Major card.
+- Opening: the 3 cards are shown as full card faces, face down. Click one to flip it, or press Reveal All.
+- Card faces: `art/textures/cards/<card id>.png`, from `tools/make_textures.py`. Every card has one: the 52 standard cards, the 56 Minor Arcana in their suit colours, and the 22 Majors in The Fool's purple style.
+
+### New Suit scenes
+
+Your first card of a suit, pulled from a pack, plays a scene in the pack opening (`PackShop._new_suit_scene()`):
+- You lose control and the card lifts to the front of the screen. He says the Dialogue tab's `new_suit_<suit>` line(s), then **Continue** puts it back.
+- One scene per new suit; a pack with two new suits plays two.
+- Suits with no `new_suit_<suit>` row have no scene yet. That's the Minor suits.
+- Play (DEBUG) skips them.
+
 ### Collection tooltips
 
 Hovering a card shows a framed felt panel, the same look as the trays. It's `art/ui/tooltip_panel.png` from `render_ui.py`, drawn by `UiKit.tooltip_style()` as a 9-slice.

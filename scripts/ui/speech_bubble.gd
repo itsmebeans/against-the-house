@@ -70,6 +70,14 @@ func say_trigger(trigger: String) -> void:
 	say(Data.lines(trigger))
 
 
+## Drops whatever he was saying (e.g. his shop greeting when you open a pack).
+func stop() -> void:
+	if visible:
+		_lines.clear()
+		visible = false
+		finished.emit()
+
+
 func is_talking() -> bool:
 	return visible
 
