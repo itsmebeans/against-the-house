@@ -279,6 +279,7 @@ func _centred(l: Label, wrap := false) -> Label:
 ## Every level of the card's modifier, left to right, e.g. 2 of Spades with 1 copy: "1:1  3:1  ?  ?  ?".
 ##   white = the game's own value with no copies (left out if there isn't one, e.g. Automation's "Off")
 ##   gold  = a level you've reached;  gold "?" = a copy you haven't collected yet
+##   the current value (your highest level, or the white base with no copies) is the brightest; past ones are dimmed
 ## null if the card has no active Card Modifiers row.
 func _level_row(id: String) -> Control:
 	var row: Dictionary = {}
@@ -293,12 +294,20 @@ func _level_row(id: String) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	# the value in effect now is full brightness; levels already passed are dimmed
+	const PAST := Color(1, 1, 1, 0.45)
 	var base := float(row.get("L0", 0.0))
 	if base != 0.0:
-		h.add_child(UiKit.label(ModifierPanel.format_value(base, fmt), 18, Color.WHITE))
+		var l := UiKit.label(ModifierPanel.format_value(base, fmt), 18, Color.WHITE)
+		if n > 0:
+			l.modulate = PAST
+		h.add_child(l)
 	for lvl in range(1, Data.max_copies(id) + 1):
 		var text := ModifierPanel.format_value(float(row.get("L%d" % lvl, 0.0)), fmt) if lvl <= n else "?"
-		h.add_child(UiKit.label(text, 18, UiKit.GOLD))
+		var l := UiKit.label(text, 18, UiKit.GOLD)
+		if lvl < n:
+			l.modulate = PAST
+		h.add_child(l)
 	return h
 
 

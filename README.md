@@ -106,6 +106,7 @@ Hovering a card shows a framed felt panel, the same look as the trays. It's `art
 - Levels, e.g. 2 of Spades with 1 copy: `1:1  3:1  ?  ?  ?`.
   - White: the game's value with no copies (L0). It's left out when there isn't one, e.g. Automation, so that row shows 4 entries.
   - Gold: levels you've reached. A gold `?` is a copy you haven't collected yet.
+  - The value in effect now is the brightest; levels already passed are dimmed.
 - What it modifies comes from the Card Modifiers tab's **tooltip label** column, for quick edits. Cards with no modifier row show their Cards-tab `effect_summary` instead (a 6 shows how many dice it gives you).
 - Built in `CollectionScreen._tooltip_panel()`. `CardView.tooltip_builder` hands it to Godot's tooltip.
 - Re-render only the tooltip art: `blender --background --factory-startup --python tools/blender/render_ui.py -- tooltip`. It also takes `tray` and `scroll`.
