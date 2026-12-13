@@ -56,7 +56,10 @@ func _build_currencies() -> void:
 	_currency_box = HBoxContainer.new()
 	_currency_box.add_theme_constant_override("separation", 18)
 	p.add_child(_currency_box)
+	add_child(CashDisplay.new())   # cash has its own big counter
 	for id in Data.currencies:
+		if id == "cash":
+			continue
 		var slot := HBoxContainer.new()
 		slot.add_theme_constant_override("separation", 6)
 		slot.tooltip_text = "%s - %s" % [Data.currencies[id].name, Data.currencies[id].purpose]

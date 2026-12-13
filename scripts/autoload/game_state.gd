@@ -124,7 +124,8 @@ func get_currency(id: String) -> float:
 
 
 func add_currency(id: String, amount: float) -> void:
-	currencies[id] = get_currency(id) + amount
+	# Cash is kept to a thousandth (shown to the cent) so float drift never shows up in the total.
+	currencies[id] = snappedf(get_currency(id) + amount, 0.001) if id == "cash" else get_currency(id) + amount
 	currency_changed.emit(id, currencies[id])
 	_check_end()
 

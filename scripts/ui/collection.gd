@@ -5,9 +5,11 @@ extends Control
 
 signal closed
 
-const CARD := Vector2(46, 64)
+const CARD := Vector2(78, 109)
+const ROW_ICON := 34
 
 var _views: Dictionary = {}   # card_id -> CardView
+var _suit_icons: Dictionary = {}   # suit -> TextureRect at the start of its row
 var _count_label: Label
 var _hint: Label
 
@@ -45,13 +47,16 @@ func _ready() -> void:
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
 	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 14)
+	rows.add_theme_constant_override("separation", 22)   # room for the copy pips under each card
 	center.add_child(rows)
 
 	for suit in Data.SUIT_ORDER:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		row.add_child(UiKit.icon(load("res://art/icons/suits/%s.png" % suit), 26, Data.suit_color(suit)))
+		var ic := UiKit.icon(UiKit.UNKNOWN_ICON, ROW_ICON, UiKit.DIM)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_suit_icons[suit] = ic
+		row.add_child(ic)
 		for id in Data.cards:
 			if Data.cards[id].suit == suit:
 				row.add_child(_make_view(id))
@@ -60,12 +65,18 @@ func _ready() -> void:
 	for start in [0, 11]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		row.add_child(UiKit.icon(load("res://art/icons/suits/major.png"), 26, Data.suit_color("major")))
+		# the Major Arcana symbol is always shown
+		var mic := UiKit.icon(load("res://art/icons/suits/major.png"), ROW_ICON, Data.suit_color("major"))
+		mic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(mic)
 		for i in range(start, mini(start + 11, majors.size())):
 			row.add_child(_make_view(majors[i]))
 		rows.add_child(row)
 
-	GameState.card_changed.connect(func(id, _c): _refresh_card(id); _refresh_header())
+	GameState.card_changed.connect(func(id, _c):
+		_refresh_card(id)
+		_refresh_suit_icons()
+		_refresh_header())
 	GameState.currency_changed.connect(func(id, _v): if id == "cardboard": _refresh_header())
 	GameState.state_reset.connect(refresh_all)
 	refresh_all()
@@ -82,7 +93,23 @@ func _make_view(id: String) -> CardView:
 func refresh_all() -> void:
 	for id in _views:
 		_refresh_card(id)
+	_refresh_suit_icons()
 	_refresh_header()
+
+
+## A suit's row shows its icon once any card of that suit is discovered; "?" until then.
+func _refresh_suit_icons() -> void:
+	for suit in _suit_icons:
+		var known := false
+		for id in Data.cards:
+			if Data.cards[id].suit == suit and GameState.is_discovered(id):
+				known = true
+				break
+		var ic: TextureRect = _suit_icons[suit]
+		ic.texture = load("res://art/icons/suits/%s.png" % suit) if known else UiKit.UNKNOWN_ICON
+		ic.modulate = Data.suit_color(suit).lightened(0.15) if known else UiKit.DIM
+		ic.tooltip_text = suit.capitalize() if known else "Undiscovered suit"
+		ic.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 func _refresh_card(id: String) -> void:

@@ -550,6 +550,14 @@ func _run_screenshot_test(dir: String) -> void:
 	_set_mode(Mode.TABLE, true)
 	await get_tree().create_timer(1.0).timeout
 	await _shot(dir, "1_table")
+	GameState.add_currency("cash", 12.345)
+	await get_tree().create_timer(0.22).timeout
+	await _shot(dir, "1b_cash_gain")
+	await get_tree().create_timer(1.2).timeout
+	GameState.add_currency("cash", -3.2)
+	await get_tree().create_timer(0.3).timeout
+	await _shot(dir, "1c_cash_loss")
+	print("CASH stored %s shown %s" % [GameState.currencies.cash, CashDisplay.format_cash(GameState.currencies.cash)])
 	var coin_hit := world.pick(_to_viewport(_to_screen((world.current_station() as CoinFlipStation).coin.global_position)))
 	var man_hit := world.pick(_to_viewport(_to_screen(world.man.global_position + Vector3(0, 1.3, 0))))
 	print("PICK coin -> ", coin_hit.get("owner"), "   man -> ", man_hit.get("owner"))

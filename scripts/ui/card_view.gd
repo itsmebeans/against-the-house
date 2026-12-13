@@ -72,7 +72,13 @@ func _layout() -> void:
 	_icon.position = Vector2((s.x - isz) * 0.5, (s.y - isz) * 0.5 + (0.0 if not show_pips else -s.y * 0.04))
 	_icon.size = Vector2(isz, isz)
 	var n := _pips.get_child_count()
-	_pips.position = Vector2(s.x * 0.5 - (n * 6 + maxi(n - 1, 0) * 3) * 0.5, s.y + 3)
+	var ps := _pip_size()
+	_pips.position = Vector2(s.x * 0.5 - (n * ps + maxi(n - 1, 0) * 3) * 0.5, s.y + 3)
+
+
+## Copy pips grow with the card (6px on small cards).
+func _pip_size() -> float:
+	return maxf(6.0, roundf(size.x * 0.09))
 
 
 func _refresh() -> void:
@@ -104,7 +110,7 @@ func _refresh() -> void:
 		var max_c := Data.max_copies(card_id)
 		for i in max_c:
 			var p := ColorRect.new()
-			p.custom_minimum_size = Vector2(6, 6)
+			p.custom_minimum_size = Vector2.ONE * _pip_size()
 			p.color = UiKit.GOLD if i < copies else Color(0.05, 0.05, 0.05, 0.85)
 			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_pips.add_child(p)
