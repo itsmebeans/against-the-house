@@ -58,8 +58,7 @@ func refresh() -> void:
 	for ch in _list.get_children():
 		ch.queue_free()
 	for pid in Data.packs_in_order():
-		if pid in GameState.unlocked_packs:   # locked packs stay hidden
-			_list.add_child(_pack_tile(pid))
+		_list.add_child(_pack_tile(pid) if pid in GameState.unlocked_packs else _locked_tile())
 
 
 func _pack_tile(pid: String) -> Control:
@@ -76,7 +75,7 @@ func _pack_tile(pid: String) -> Control:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.add_child(center)
 	center.add_child(UiKit.icon(_pack_icon(pid), 56, _pack_icon_tint(pid)))
-	var name_l := UiKit.label(str(p.name), 15)
+	var name_l := UiKit.label(str(p.name), 15, UiKit.suit_ui_color(UiKit.suit_in(str(p.name))))
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tile.add_child(name_l)
 	var b := Button.new()
@@ -89,7 +88,7 @@ func _pack_tile(pid: String) -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for c in GameState.pack_cost(pid):
-		var ic := UiKit.icon(Data.currency_icon(c[0]), 18, Color(1, 0.4, 0.4) if c[0] == "blood" else Color.WHITE)
+		var ic := UiKit.icon(Data.currency_icon(c[0]), 18, UiKit.currency_tint(c[0]))
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(ic)
 		var l := UiKit.label(Data.format_amount(c[1]), 15)
@@ -98,6 +97,37 @@ func _pack_tile(pid: String) -> Control:
 	b.custom_minimum_size = Vector2(0, 34)
 	b.add_child(row)
 	tile.add_child(b)
+	return tile
+
+
+## A pack you haven't discovered: same size as the others, "?" for its art, name and price, and a padlock.
+func _locked_tile() -> Control:
+	var tile := VBoxContainer.new()
+	tile.add_theme_constant_override("separation", 4)
+	tile.custom_minimum_size = Vector2(108, 0)
+	var art := PanelContainer.new()
+	art.custom_minimum_size = Vector2(108, 120)
+	art.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.16, 0.12, 0.09), Color(0.08, 0.05, 0.04)))
+	art.tooltip_text = "Locked"
+	tile.add_child(art)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.add_child(center)
+	center.add_child(UiKit.icon(UiKit.UNKNOWN_ICON, 56, UiKit.DIM))
+	var layer := Control.new()            # free-placed padlock in the corner
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.add_child(layer)
+	var lock := UiKit.lock_overlay(22)
+	lock.position = Vector2(74, 2)
+	layer.add_child(lock)
+	var name_l := UiKit.label("???", 15, UiKit.DIM)
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tile.add_child(name_l)
+	var cost := Button.new()
+	cost.disabled = true
+	cost.text = "?"
+	cost.custom_minimum_size = Vector2(0, 34)
+	tile.add_child(cost)
 	return tile
 
 
@@ -199,11 +229,14 @@ func _show_opening(cards: Array) -> void:
 		slot.add_child(face)
 		var name_l := UiKit.label(" ", 16)
 		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_l.custom_minimum_size = Vector2(CARD_PX.x, 44)
+		name_l.custom_minimum_size = Vector2(CARD_PX.x, 0)
 		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD
 		slot.add_child(name_l)
+		var status_l := UiKit.label(" ", 15)
+		status_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		slot.add_child(status_l)
 		_reveal_row.add_child(slot)
-		var st := {"id": id, "face": face, "name": name_l, "revealed": false}
+		var st := {"id": id, "face": face, "name": name_l, "status": status_l, "revealed": false}
 		_slots.append(st)
 		face.gui_input.connect(func(ev):
 			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and not _busy:
@@ -237,8 +270,12 @@ func _flip(st: Dictionary) -> void:
 		_owned_before[st.id] = int(_owned_before.get(st.id, 0)) + 1
 		var n: int = _owned_before[st.id]
 		var name_l: Label = st.name
-		name_l.text = "%s\n%s" % [Data.card(st.id).name, "NEW!" if n == 1 else "copy %d/%d" % [n, Data.max_copies(st.id)]]
-		name_l.add_theme_color_override("font_color", UiKit.GOLD if n == 1 else UiKit.INK))
+		var card_name := str(Data.card(st.id).name)
+		name_l.text = card_name
+		name_l.add_theme_color_override("font_color", UiKit.suit_ui_color(UiKit.suit_in(card_name)))
+		var status_l: Label = st.status
+		status_l.text = "NEW!" if n == 1 else "copy %d/%d" % [n, Data.max_copies(st.id)]
+		status_l.add_theme_color_override("font_color", UiKit.GOLD if n == 1 else UiKit.DIM))
 	t.tween_property(face, "scale:x", 1.0, 0.13).set_trans(Tween.TRANS_SINE)
 	await t.finished
 	var suit := str(Data.card(st.id).get("suit", ""))

@@ -64,8 +64,7 @@ func _build_currencies() -> void:
 		slot.add_theme_constant_override("separation", 6)
 		slot.tooltip_text = "%s - %s" % [Data.currencies[id].name, Data.currencies[id].purpose]
 		slot.mouse_filter = Control.MOUSE_FILTER_PASS
-		var tint := Color(1, 0.35, 0.35) if id == "blood" else Color.WHITE
-		slot.add_child(UiKit.icon(Data.currency_icon(id), 26, tint))
+		slot.add_child(UiKit.icon(Data.currency_icon(id), 26, UiKit.currency_tint(id)))
 		var l := UiKit.label("0", 20)
 		slot.add_child(l)
 		_currency_box.add_child(slot)

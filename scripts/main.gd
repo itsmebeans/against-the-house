@@ -866,7 +866,8 @@ func _tooltip_test(dir: String) -> void:
 	row.add_theme_constant_override("separation", 10)
 	row.position = Vector2(30, 120)
 	_ui_root.add_child(row)
-	for id in ["2_spades", "2_cups", "6_cups", "2_diamonds", "k_wands"]:
+	GameState.discover("2_clubs")          # seen but not owned: white base value, then four gold ?
+	for id in ["2_spades", "2_cups", "2_clubs", "6_cups", "k_wands"]:
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", UiKit.tooltip_style())
 		p.add_child(collection._tooltip_panel(id))
@@ -876,8 +877,14 @@ func _tooltip_test(dir: String) -> void:
 	await _shot(dir, "4d_tooltips")
 	row.queue_free()
 	var v: CardView = collection._views["2_spades"]
+	get_viewport().warp_mouse(v.get_global_rect().get_center() + Vector2(-6, 0))
+	await get_tree().create_timer(0.2).timeout
 	get_viewport().warp_mouse(v.get_global_rect().get_center())
-	await get_tree().create_timer(1.4).timeout
+	await get_tree().create_timer(1.6).timeout
+	var hov := get_viewport().gui_get_hovered_control()
+	print("TOOLTIP hovered %s, mouse %s, card rect %s, tooltip text '%s', builder ok %s, window focused %s" % [hov,
+			get_viewport().get_mouse_position(), v.get_global_rect(), v.get_tooltip(Vector2(5, 5)),
+			v._make_custom_tooltip("") != null, get_window().has_focus()])
 	await _shot(dir, "4e_tooltip_hover")
 	get_viewport().warp_mouse(Vector2(5, 700))
 

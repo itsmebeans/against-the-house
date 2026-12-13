@@ -102,7 +102,14 @@ func _next() -> void:
 		italic.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.24, 1), Vector2.ZERO)
 		_label.add_theme_font_override("italics_font", italic)
 	lines_shown += 1
-	_label.text = str(_lines.pop_front()).replace("<i>", "[i]").replace("</i>", "[/i]")
+	if not _label.has_theme_font_override("bold_font"):
+		var bold := FontVariation.new()
+		bold.base_font = _label.get_theme_font("normal_font")
+		bold.variation_embolden = 0.9
+		_label.add_theme_font_override("bold_font", bold)
+		_label.add_theme_font_size_override("bold_font_size", 19)
+	# <i>italics</i> from the Dialogue tab; suit names bold and in their colour
+	_label.text = UiKit.suit_bbcode(str(_lines.pop_front()).replace("<i>", "[i]").replace("</i>", "[/i]"))
 	_label.visible_ratio = 0.0
 	_typing = create_tween()
 	_typing.tween_property(_label, "visible_ratio", 1.0, clampf(_label.get_parsed_text().length() * 0.035, 0.15, 1.6))

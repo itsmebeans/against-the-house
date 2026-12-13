@@ -228,41 +228,78 @@ func _tooltip_panel(id: String) -> Control:
 	var n := GameState.get_copies(id)
 	var known := GameState.is_discovered(id) or n > 0
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	v.custom_minimum_size = Vector2(230, 0)
+	v.add_theme_constant_override("separation", 5)
+	v.custom_minimum_size = Vector2(240, 0)
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(head)
 	if known:
 		head.add_child(UiKit.card_tag(id, 22))
-	head.add_child(UiKit.label(str(c.name) if known else "Undiscovered card", 20, UiKit.GOLD if known else UiKit.DIM))
+	var suit := str(c.get("suit", ""))
+	head.add_child(UiKit.label(str(c.name) if known else "Undiscovered card", 20,
+			UiKit.suit_ui_color(suit) if known and suit != "major" else (UiKit.GOLD if known else UiKit.DIM)))
 
 	if known:
 		var info := _modifies(id)
-		var what := UiKit.label(info[0], 15, UiKit.INK)
-		what.autowrap_mode = TextServer.AUTOWRAP_WORD
-		what.custom_minimum_size = Vector2(230, 0)
-		v.add_child(what)
-		if info[1] != "":
-			v.add_child(UiKit.label(info[1], 22, UiKit.GOLD if n > 0 else UiKit.DIM))
+		v.add_child(_centred(UiKit.label(info[0], 15, UiKit.INK), true))
+		var levels := _level_row(id)
+		if levels:
+			v.add_child(levels)
+		elif info[1] != "":
+			v.add_child(_centred(UiKit.label(info[1], 22, UiKit.GOLD if n > 0 else UiKit.DIM)))
 	var buy := _buy_line(id).strip_edges()
 	if buy != "":
-		v.add_child(UiKit.label(buy, 12, UiKit.DIM))
+		v.add_child(_centred(UiKit.label(buy, 12, UiKit.DIM)))
 
-	var pips := HBoxContainer.new()
-	pips.add_theme_constant_override("separation", 4)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 2)
 	v.add_child(gap)
+	var pips := HBoxContainer.new()
+	pips.add_theme_constant_override("separation", 4)
+	pips.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in Data.max_copies(id):
 		var p := ColorRect.new()
 		p.custom_minimum_size = Vector2(10, 10)
 		p.color = ModifierPanel.PIP_ON if i < n else ModifierPanel.PIP_OFF
 		pips.add_child(p)
-	pips.add_child(UiKit.label("  %d / %d collected" % [n, Data.max_copies(id)], 12, UiKit.DIM))
 	v.add_child(pips)
 	return v
+
+
+func _centred(l: Label, wrap := false) -> Label:
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		l.custom_minimum_size = Vector2(240, 0)
+	return l
+
+
+## Every level of the card's modifier, left to right, e.g. 2 of Spades with 1 copy: "1:1  3:1  ?  ?  ?".
+##   white = the game's own value with no copies (left out if there isn't one, e.g. Automation's "Off")
+##   gold  = a level you've reached;  gold "?" = a copy you haven't collected yet
+## null if the card has no active Card Modifiers row.
+func _level_row(id: String) -> Control:
+	var row: Dictionary = {}
+	for r in Data.card_modifiers:
+		if str(r.card_id) == id and r.get("active", false):
+			row = r
+			break
+	if row.is_empty():
+		return null
+	var fmt := str(row.get("format", ""))
+	var n := GameState.get_copies(id)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	var base := float(row.get("L0", 0.0))
+	if base != 0.0:
+		h.add_child(UiKit.label(ModifierPanel.format_value(base, fmt), 18, Color.WHITE))
+	for lvl in range(1, Data.max_copies(id) + 1):
+		var text := ModifierPanel.format_value(float(row.get("L%d" % lvl, 0.0)), fmt) if lvl <= n else "?"
+		h.add_child(UiKit.label(text, 18, UiKit.GOLD))
+	return h
 
 
 ## [what the card modifies, its value now with units ("" = none)].

@@ -109,7 +109,7 @@ func _row(kind: String) -> HBoxContainer:
 	suit_icon.custom_minimum_size.x = 44
 	row.add_child(suit_icon)
 	var name_l := UiKit.label(("Major (d20)" if kind == "d20" else kind.capitalize()) if known else "???", 15,
-			UiKit.INK if known else UiKit.DIM)
+			(UiKit.suit_ui_color(kind) if kind != "d20" else UiKit.INK) if known else UiKit.DIM)
 	name_l.custom_minimum_size = Vector2(96, 0)
 	row.add_child(name_l)
 	var list: Array = []
@@ -121,7 +121,7 @@ func _row(kind: String) -> HBoxContainer:
 	_toggles[kind] = list
 	if kind != "d20" and known:   # an unknown suit's currency would give it away
 		var cur := Die.ante_currency(kind)
-		var hint := UiKit.icon(Data.currency_icon(cur), 16, Color(1, 0.4, 0.4) if cur == "blood" else Color.WHITE)
+		var hint := UiKit.icon(Data.currency_icon(cur), 16, UiKit.currency_tint(cur))
 		hint.tooltip_text = "Ante paid in " + cur
 		hint.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(hint)
@@ -159,7 +159,7 @@ func _refresh() -> void:
 	if ante.is_empty():
 		_ante_box.add_child(UiKit.label("pick at least one die", 15, UiKit.DIM))
 	for c in ante:
-		_ante_box.add_child(UiKit.icon(Data.currency_icon(c[0]), 20, Color(1, 0.4, 0.4) if c[0] == "blood" else Color.WHITE))
+		_ante_box.add_child(UiKit.icon(Data.currency_icon(c[0]), 20, UiKit.currency_tint(c[0])))
 		_ante_box.add_child(UiKit.label(Data.format_amount(c[1]), 16,
 				UiKit.INK if GameState.can_afford(c[0], c[1]) else UiKit.BAD))
 	_confirm.disabled = ante.is_empty()

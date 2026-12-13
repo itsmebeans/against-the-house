@@ -78,7 +78,8 @@ A station is `watched` only while you're at it, looking at the table. `main.gd` 
 
 ### Pack Shop
 
-- The shop shows only unlocked packs. At the start that's Basic Pack ($10), first, and Major Arcana Pack ($100), last.
+- Every pack is in the shop. Packs you haven't unlocked show as locked tiles: "?" art, "???" name, "?" price and a padlock.
+- At the start only Basic Pack ($10, first) and Major Arcana Pack ($100, last) are unlocked.
 - Suit packs ($25) unlock with your first card of that suit (`unlocked_by` `suit:<suit>` in the Packs tab).
 - Minor packs still unlock with their Major card.
 - Opening: the 3 cards are shown as full card faces, face down. Click one to flip it, or press Reveal All.
@@ -96,10 +97,24 @@ Your first card of a suit, pulled from a pack, plays a scene in the pack opening
 
 Hovering a card shows a framed felt panel, the same look as the trays. It's `art/ui/tooltip_panel.png` from `render_ui.py`, drawn by `UiKit.tooltip_style()` as a 9-slice.
 - Every tooltip in the game uses that frame.
-- Contents: the card's rank and suit and its name, then what it modifies, then the value now with units. Then how to buy a copy, and the collected pips at the bottom.
+- Everything is centred. Contents, top to bottom:
+  - the card's rank, suit and name (in the suit's colour);
+  - what it modifies;
+  - every level of the modifier;
+  - how to buy a copy;
+  - the collected pips.
+- Levels, e.g. 2 of Spades with 1 copy: `1:1  3:1  ?  ?  ?`.
+  - White: the game's value with no copies (L0). It's left out when there isn't one, e.g. Automation, so that row shows 4 entries.
+  - Gold: levels you've reached. A gold `?` is a copy you haven't collected yet.
 - What it modifies comes from the Card Modifiers tab's **tooltip label** column, for quick edits. Cards with no modifier row show their Cards-tab `effect_summary` instead (a 6 shows how many dice it gives you).
 - Built in `CollectionScreen._tooltip_panel()`. `CardView.tooltip_builder` hands it to Godot's tooltip.
 - Re-render only the tooltip art: `blender --background --factory-startup --python tools/blender/render_ui.py -- tooltip`. It also takes `tray` and `scroll`.
+
+### Colours
+
+- Cash's icon is bright green everywhere (`UiKit.currency_tint()`); Blood's is red.
+- Suit names in menus take the suit's colour: pack names, card names, Dice menu rows (`UiKit.suit_ui_color()`, `UiKit.suit_in()`). Spades stays light, because black doesn't read on dark wood.
+- In his speech bubble, suit names are bold and in the suit's colour, Spades in black (`UiKit.suit_bbcode()`).
 
 ### Card tags on menus
 

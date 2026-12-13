@@ -80,6 +80,49 @@ static func button_style(bg: Color) -> StyleBoxFlat:
 
 ## A card's rank and suit, e.g. "2" + the Pentacles icon, so a menu shows which card drives a value.
 ## Major Arcana use their numeral and their own icon ("XX" + Judgement).
+## Currency icons: Cash is a bright green so it stands out; Blood is red; the rest keep their own look.
+const CASH_GREEN := Color(0.25, 1.0, 0.35)
+
+
+static func currency_tint(id: String) -> Color:
+	match id:
+		"cash":
+			return CASH_GREEN
+		"blood":
+			return Color(1, 0.38, 0.38)
+	return Color.WHITE
+
+
+## A suit's colour for text on the dark menus. Spades stays light: black would vanish on dark wood.
+static func suit_ui_color(suit: String) -> Color:
+	if suit == "spades" or not Data.SUIT_COLORS.has(suit) or suit == "major":
+		return INK
+	return Data.suit_color(suit).lightened(0.2)
+
+
+const SUIT_WORDS := {"Heart": "hearts", "Spade": "spades", "Diamond": "diamonds", "Club": "clubs",
+		"Cup": "cups", "Sword": "swords", "Pentacle": "pentacles", "Wand": "wands"}
+
+
+## The suit a piece of text names ("Hearts Pack" -> hearts, "7 of Diamonds" -> diamonds), or "".
+static func suit_in(text: String) -> String:
+	for w in SUIT_WORDS:
+		var re := RegEx.create_from_string("\\b%ss?\\b" % w)
+		if re.search(text):
+			return SUIT_WORDS[w]
+	return ""
+
+
+## For his speech bubble (rich text): every suit name in bold, in that suit's own colour
+## (Spades in black - the bubble is light, so it reads).
+static func suit_bbcode(text: String) -> String:
+	for w in SUIT_WORDS:
+		var col := Data.suit_color(SUIT_WORDS[w]).darkened(0.1)
+		var re := RegEx.create_from_string("\\b(%ss?)\\b" % w)
+		text = re.sub(text, "[b][color=#%s]$1[/color][/b]" % col.to_html(false), true)
+	return text
+
+
 static func card_tag(card_id: String, px := 20, color := Color(-1, 0, 0)) -> HBoxContainer:
 	var c := Data.card(card_id)
 	var suit := str(c.get("suit", "major"))

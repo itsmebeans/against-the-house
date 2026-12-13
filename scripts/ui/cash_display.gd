@@ -22,7 +22,7 @@ func _ready() -> void:
 	_box.add_theme_constant_override("separation", 10)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
-	var ic := UiKit.icon(Data.currency_icon("cash"), 40)
+	var ic := UiKit.icon(Data.currency_icon("cash"), 40, UiKit.CASH_GREEN)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(ic)
 	_total = UiKit.label("", FONT_SIZE, UiKit.INK)
