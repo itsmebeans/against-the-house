@@ -334,6 +334,54 @@ def tray_felt():
     return fabric((22, 70, 40), 32, 32, 7)
 
 
+def tray_wood():
+    """The dice trays' frame: the table's planks, a darker brown so the tray stands out on the table."""
+    im = Image.open(os.path.join(OUT, "wood_planks.png")).convert("RGB")
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b = px[x, y]
+            px[x, y] = (clamp(r * 0.7), clamp(g * 0.64), clamp(b * 0.62))
+    return im
+
+
+def pewter(w=32, h=32):
+    """Hammered pewter for the Bones counter: grey with soft dents and specks."""
+    r = random.Random(11)
+    im = Image.new("RGB", (w, h))
+    px = im.load()
+    dents = [(r.randrange(w), r.randrange(h), r.uniform(2, 4)) for _ in range(14)]
+    for y in range(h):
+        for x in range(w):
+            v = 128 + r.randint(-7, 7)
+            for dx, dy, rad in dents:
+                d = math.hypot(min(abs(x - dx), w - abs(x - dx)), min(abs(y - dy), h - abs(y - dy)))
+                if d < rad:
+                    v += (1 - d / rad) * 22 * (1 if (x - dx) + (y - dy) < 0 else -1)
+            px[x, y] = (clamp(v * 0.98), clamp(v * 0.98), clamp(v * 0.95))
+    return im
+
+
+def counter_digits(cw=48, ch=34):
+    """Digit wheel strip for the counter: 0 at the top to 9 at the bottom, one cell each.
+    Bronze numerals on dark, a thin line between digits, darker rims at the wheel's sides."""
+    im = Image.new("RGB", (cw, ch * 10), (34, 28, 22))
+    d = ImageDraw.Draw(im)
+    for n in range(10):
+        y0 = n * ch
+        d.line([(0, y0), (cw, y0)], fill=(18, 14, 11))
+        _pixel_text(d, (cw // 2, y0 + ch // 2 + 1), str(n), 32, (246, 222, 178), anchor="mm")
+    for x in (0, 1, cw - 2, cw - 1):
+        d.line([(x, 0), (x, ch * 10)], fill=(20, 16, 12))
+    return im
+
+
+def counter_set():
+    tray_wood().save(os.path.join(OUT, "tray_wood.png"))
+    pewter().save(os.path.join(OUT, "pewter.png"))
+    counter_digits().save(os.path.join(OUT, "counter_digits.png"))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     wood().save(os.path.join(OUT, "wood_planks.png"))
@@ -364,8 +412,13 @@ def main():
     os.makedirs(os.path.join(ICONS, "ui"), exist_ok=True)
     lock_icon().save(os.path.join(ICONS, "ui", "lock.png"))
     unknown_icon().save(os.path.join(ICONS, "ui", "unknown.png"))
+    counter_set()
     print("Textures written to", os.path.relpath(OUT, ROOT))
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if sys.argv[1:] == ["counter"]:     # only the Bones counter / tray textures
+        counter_set()
+    else:
+        main()

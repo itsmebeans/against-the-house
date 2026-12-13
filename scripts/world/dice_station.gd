@@ -132,6 +132,10 @@ func switch_variant(dir: int) -> void:
 	_switching = false
 
 
+func show_panel() -> bool:
+	return variant != "bones"   # Bones: the counter, tray and dice say it all
+
+
 func display_name() -> String:
 	return Data.game_name(variant)
 
@@ -166,9 +170,7 @@ func _build_ui() -> void:
 			names.add_child(UiKit.label(Data.game_name(g).to_upper(), 22 if g == variant else 16,
 					UiKit.GOLD if g == variant else UiKit.DIM))
 		_ui.add_child(names)
-	if variant == "bones" and bones:
-		_ui.add_child(bones.make_panel())
-	else:
+	if variant != "bones":
 		_ui.add_child(_dice_panel())
 
 
@@ -237,10 +239,8 @@ func on_clicked(collider: Node) -> void:
 
 func on_action() -> void:
 	if variant == "bones" and bones:
-		if focused:
-			bones.roll()
-		else:
-			enter_focus()
+		if not focused:
+			enter_focus()   # in the close-up, only clicking the tray rolls
 		return
 	if focused:
 		if DiceMenu.count(_usable_selection()) == 0 and not rolling:
@@ -268,10 +268,6 @@ func focus_input(ev: InputEvent) -> bool:
 	if ev.is_action_pressed("move_left") or ev.is_action_pressed("move_right"):
 		switch_variant(-1 if ev.is_action_pressed("move_left") else 1)
 		return true
-	if variant == "bones" and bones and ev is InputEventKey and ev.pressed and not ev.echo \
-			and ev.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
-		bones.payout()
-		return true
 	return false
 
 
@@ -289,7 +285,7 @@ func focus_view() -> Dictionary:
 
 func focus_hint() -> String:
 	if variant == "bones":
-		return "Click two dice to choose them  -  Space: roll  -  Enter: pay out  -  < >: switch game  -  Esc: step back"
+		return ""   # Bones has no panel
 	if variants().size() > 1:
 		return "Click the tray to choose dice  -  Space: roll  -  < >: switch game  -  Esc: step back"
 	return "Click the tray to choose dice  -  Space: roll  -  Esc: step back"

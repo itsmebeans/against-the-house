@@ -1,8 +1,10 @@
 class_name BonesGame
 extends Node3D
 ## Bones - a Dice variant (unlocked by the King of Hearts), a simpler Craps. Lives inside DiceStation.
-## A small tray, and below it on the table a row of every die you own (copies of each suit's 6), in suit
-## order, always centred. Click two dice in the row to choose them (the first two are chosen to start).
+## No panels: everything is on the table, top to bottom as you look at it - the bank counter (a pewter
+## tally counter with a pull lever, TallyCounter), the small tray, and a row of every die you own (copies of
+## each suit's 6) in suit order, always centred. Click two dice in the row to choose them (the first two are
+## chosen to start). Click the tray to roll - the only way to roll. Pull the lever to cash out.
 ## The first roll of a run pays the buy-in (the Dice game's ante for those two dice). Each roll adds the
 ## total x point_value to the bank; rolling bust_total (7) busts and the bank is lost. Payout banks it as
 ## cash any time and ends the run. With fewer than two dice, he says "bones_one_die" (every time).
@@ -13,11 +15,13 @@ signal popup(text: String, color: Color, at: Vector3)
 
 const GAME := "bones"
 const TABLE_Y := 0.95
-const TRAY_POS := Vector3(0, TABLE_Y, -0.02)
+const TRAY_POS := Vector3(0, TABLE_Y, 0.06)
+const COUNTER_POS := Vector3(0, TABLE_Y, -0.27)   # behind the tray (further from you)
+const COUNTER_SCALE := 1.25
 const TRAY_W := 0.44   # inner size - keep in step with build_props.py (BONES_W / BONES_D)
 const TRAY_D := 0.28
 const TRAY_H := 0.05
-const ROW_Z := 0.21            # the row of dice, on the table in front of the tray
+const ROW_Z := 0.31            # the row of dice, on the table in front of the tray (nearest you)
 const ROW_MAX_W := 0.6
 const ROW_STEP := 0.07
 const SETTLE_TIME := 0.4
@@ -37,13 +41,20 @@ var _gate: CollisionShape3D
 var _roll_t := 0.0
 var _still_t := 0.0
 var _nudges := 0
+var counter: TallyCounter
 
 
 func _ready() -> void:
 	var tray := Props.spawn("res://art/models/bones_tray.glb")
 	tray.position = TRAY_POS
 	add_child(tray)
-	Props.add_click_box(tray, Vector3(TRAY_W + 0.06, 0.1, TRAY_D + 0.06), Vector3(0, 0.05, 0))
+	Props.add_click_box(tray, Vector3(TRAY_W + 0.06, 0.1, TRAY_D + 0.06), Vector3(0, 0.05, 0)).set_meta("tray", true)
+	counter = TallyCounter.new()
+	counter.position = COUNTER_POS
+	counter.scale = Vector3.ONE * COUNTER_SCALE
+	add_child(counter)
+	# the lever is the cash-out: a click box around the arm and bulb (it swings with the lever)
+	Props.add_click_box(counter.lever, Vector3(0.07, 0.22, 0.07), Vector3(0.012, 0.1, 0)).set_meta("lever", true)
 	_build_colliders()
 	build_row()
 	GameState.card_changed.connect(func(id, _c):
@@ -54,7 +65,7 @@ func _ready() -> void:
 ## The table is rebuilt (e.g. a new game unlocked) while a run is open: bank it rather than lose it.
 func _exit_tree() -> void:
 	if in_run and bank > 0.0 and GameState.playing and not rolling:
-		payout()
+		payout(false)
 
 
 func _build_colliders() -> void:
@@ -163,8 +174,13 @@ func clicked(collider: Node) -> void:
 		if n.has_meta("row_index"):
 			choose(int(n.get_meta("row_index")))
 			return
+		if n.has_meta("lever"):
+			pull_lever()
+			return
+		if n.has_meta("tray"):
+			roll()
+			return
 		n = n.get_parent()
-	roll()
 
 
 func chosen_kinds() -> Array:
@@ -256,22 +272,35 @@ func _finish() -> void:
 	var at := TRAY_POS + Vector3(0, 0.16, -TRAY_D / 2)
 	if total == int(GameState.stat(GAME, "bust_total")):
 		last_result = "bust"
-		popup.emit("%d  -  BUST!  -$%s" % [total, _money(bank)], UiKit.BAD, at)
+		popup.emit("BUST", UiKit.BAD, at)
 		bank = 0.0
 		in_run = false
+		counter.show_value(0)
 	else:
 		var add := total * GameState.stat(GAME, "point_value")
 		bank += add
 		last_result = "bank"
-		popup.emit("%d  ->  bank +$%s" % [total, _money(add)], UiKit.GOLD, at)
+		counter.show_value(int(bank))
 	_show_choice()
 	changed.emit()
 
 
-## Banks the run as cash and ends it.
-func payout() -> void:
+## The lever: pulled any time you're not mid-roll. With a bank, it pays out.
+func pull_lever() -> void:
+	if rolling or counter.is_lever_moving():
+		return
+	if in_run:
+		payout()
+	else:
+		counter.pull()
+
+
+## Banks the run as cash and ends it (the lever comes down and the counter runs back to 0).
+func payout(animate := true) -> void:
 	if rolling or not in_run:
 		return
+	if animate:
+		counter.pull()
 	var win := bank
 	if GameState.returns_ante(GAME):
 		for c in buy_in():
@@ -279,7 +308,8 @@ func payout() -> void:
 				win += float(c[1])
 	if win > 0.0:
 		GameState.add_currency("cash", win)
-	popup.emit("Paid out  +$%s" % _money(win), UiKit.GOLD, TRAY_POS + Vector3(0, 0.16, -TRAY_D / 2))
+	if animate:
+		popup.emit("+$%s" % _money(win), UiKit.GOLD, COUNTER_POS + Vector3(0.36, 0.12, 0.1))   # by the lever
 	bank = 0.0
 	in_run = false
 	last_result = "paid"
@@ -324,9 +354,9 @@ static func _money(v: float) -> String:
 
 # ------------------------------------------------------------------ views and panels
 func focus_view() -> Dictionary:
-	# straight down over the tray and the row in front of it
-	# framed so the row sits above the bottom panels and the tray below the game names
-	return {"pos": Vector3(0, TABLE_Y + 0.8, 0.11), "rot": Vector3(-90, 0, 0), "fov": 52.0}
+	# leaning over the table, looking down at an angle so the counter's window faces you:
+	# the row at the bottom of the view, the tray above it, the counter above that
+	return {"pos": Vector3(0, TABLE_Y + 0.62, 0.68), "rot": Vector3(-38, 0, 0), "fov": 56.0}
 
 
 func get_info() -> Array:
@@ -341,48 +371,3 @@ func get_info() -> Array:
 		rows.append(["Last roll", "%d  (%s)%s" % [last_values.reduce(func(a, b): return a + b, 0),
 				", ".join(last_values.map(func(v): return str(v))), "  BUST" if last_result == "bust" else ""]])
 	return rows
-
-
-## The close-up panel: bank, Roll and Payout.
-func make_panel() -> Control:
-	var p := PanelContainer.new()
-	UiKit.anchor(p, 1.0, 1.0, Vector2(-16, -16), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
-	p.custom_minimum_size = Vector2(250, 0)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	p.add_child(v)
-	v.add_child(UiKit.label("BONES", 24, UiKit.GOLD))
-	var bank_l := UiKit.label("", 30, UiKit.GOLD)
-	v.add_child(bank_l)
-	var status := UiKit.label("", 14, UiKit.DIM)
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD
-	status.custom_minimum_size = Vector2(240, 0)
-	v.add_child(status)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	v.add_child(row)
-	var roll_b := UiKit.button("Roll  [Space]", roll, 18)
-	var pay_b := UiKit.button("Payout  [Enter]", payout, 18)
-	roll_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pay_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(roll_b)
-	row.add_child(pay_b)
-	var refresh := func():
-		if not is_instance_valid(p):
-			return
-		bank_l.text = "Bank  $" + _money(bank)
-		var cost: Array = buy_in().map(func(c): return ("$" if c[0] == "cash" else "") + Data.format_amount(c[1]) + ("" if c[0] == "cash" else " " + str(c[0])))
-		if rolling:
-			status.text = "Rolling..."
-		elif last_result == "bust":
-			status.text = "Bust! The bank is gone. Roll to buy in again (%s)." % " + ".join(cost)
-		elif in_run:
-			status.text = "Roll again to add to the bank - a %d busts it. Or pay out." % int(GameState.stat(GAME, "bust_total"))
-		else:
-			status.text = "Buy-in %s. Click two dice in the row to choose them." % (" + ".join(cost) if not cost.is_empty() else "-")
-		roll_b.disabled = rolling
-		pay_b.disabled = rolling or not in_run or bank <= 0.0
-	changed.connect(refresh)
-	p.tree_exiting.connect(func(): changed.disconnect(refresh))
-	refresh.call()
-	return p

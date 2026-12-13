@@ -14,6 +14,11 @@ signal refocus
 signal speak(trigger: String)
 
 
+## False to hide the station's info panel (a game whose table says it all, e.g. Bones).
+func show_panel() -> bool:
+	return true
+
+
 ## Name shown on the station panel (a station with Game Variants shows the current one).
 func display_name() -> String:
 	return Data.game_name(game_id)

@@ -335,7 +335,7 @@ def build_tray(tray_w=None, tray_d=None, name="DiceTray"):
     Inner size TRAY_W x TRAY_D (Godot X x Z)."""
     TRAY_W = tray_w or globals()["TRAY_W"]
     TRAY_D = tray_d or globals()["TRAY_D"]
-    wood = material("TrayWood", image="wood_planks.png", rough=0.8)
+    wood = material("TrayWood", image="tray_wood.png", rough=0.8)   # darker than the table
     felt = material("TrayFelt", image="felt.png", rough=1.0)
     bm = bmesh.new()
     box(bm, 0, 0, 0.005, TRAY_W, TRAY_D, 0.01, 1, uv_scale=3.0)
@@ -356,6 +356,104 @@ def build_bones_tray():
     return build_tray(BONES_W, BONES_D, "BonesTray")
 
 
+# ---- Bones counter (a pewter tally counter; see "art style references/item_refs/ref_bones counter.jpg")
+# Written in Godot coordinates (x right, y up, z toward the player) - G() converts to Blender's.
+# Keep in step with scripts/world/tally_counter.gd.
+CTR_W, CTR_H, CTR_D = 0.30, 0.15, 0.15        # body
+CTR_PLATE = 0.012                             # base plate thickness
+CTR_WIN_Y = CTR_PLATE + 0.088                 # window / wheel axis height
+CTR_WIN_W, CTR_WIN_H = 0.232, 0.038           # window opening
+CTR_PIVOT = (CTR_W / 2 + 0.022, CTR_PLATE + 0.075, 0.0)   # the lever's pivot
+
+
+def G(x, y, z):
+    return Vector((x, -z, y))
+
+
+def gbox(bm, cx, cy, cz, sx, sy, sz, mat=0, uv_scale=1.0):
+    """box() in Godot coordinates."""
+    return box(bm, cx, -cz, cy, sx, sz, sy, mat, uv_scale)
+
+
+def reproject_uv(bm, scale):
+    """Box-projected UVs from each face's normal (for bevelled shapes)."""
+    uv = bm.loops.layers.uv.verify()
+    bm.normal_update()
+    for f in bm.faces:
+        n = f.normal
+        for loop in f.loops:
+            co = loop.vert.co
+            if abs(n.z) > 0.57:
+                u, w = co.x, co.y
+            elif abs(n.y) > 0.57:
+                u, w = co.x, co.z
+            else:
+                u, w = co.y, co.z
+            loop[uv].uv = (u * scale, w * scale)
+
+
+def gcyl(bm, centre, axis, radius, depth, seg, mat):
+    """Cylinder (Godot coords) along axis 'x', 'y' or 'z'."""
+    res = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=seg,
+                                radius1=radius, radius2=radius, depth=depth)
+    verts = res["verts"]
+    # create_cone is along Blender Z = Godot Y
+    if axis == "x":
+        bmesh.ops.rotate(bm, verts=verts, cent=(0, 0, 0), matrix=__import__("mathutils").Matrix.Rotation(math.pi / 2, 3, "Y"))
+    elif axis == "z":
+        bmesh.ops.rotate(bm, verts=verts, cent=(0, 0, 0), matrix=__import__("mathutils").Matrix.Rotation(math.pi / 2, 3, "X"))
+    bmesh.ops.translate(bm, verts=verts, vec=G(*centre))
+    for f in {f for v in verts for f in v.link_faces}:
+        f.material_index = mat
+    return verts
+
+
+def build_bones_counter():
+    """Body (with window frame, base plate, top button, lever boss) and the Lever (origin at its pivot).
+    The 5 digit wheels are made in Godot (tally_counter.gd) so they can spin."""
+    pew = material("Pewter", image="pewter.png", rough=0.45, metal=0.75)
+    dark = material("CounterDark", color=(0.05, 0.04, 0.035), rough=0.8)
+    red = material("LeverBulb", color=(0.85, 0.06, 0.04), rough=0.25, emit=(0.5, 0.02, 0.01))
+    # body: a bevelled box on a plate
+    bm = bmesh.new()
+    res = bmesh.ops.create_cube(bm, size=1.0)
+    for v in res["verts"]:
+        v.co = G(v.co.x * CTR_W, CTR_PLATE + (v.co.z + 0.5) * CTR_H, -v.co.y * CTR_D)
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.018, segments=3, affect="EDGES", profile=0.5)
+    reproject_uv(bm, 6.0)
+    # base plate, a little bigger, slightly bevelled
+    gbox(bm, 0, CTR_PLATE / 2, 0.004, CTR_W + 0.04, CTR_PLATE, CTR_D + 0.05, 0, 6.0)
+    # window: dark backing just proud of the front, then a raised frame around it
+    fz = CTR_D / 2
+    gbox(bm, 0, CTR_WIN_Y, fz + 0.0006, CTR_WIN_W, CTR_WIN_H, 0.0012, 1)
+    bar = 0.012
+    for dy in (-1, 1):
+        gbox(bm, 0, CTR_WIN_Y + dy * (CTR_WIN_H / 2 + bar / 2), fz + 0.004, CTR_WIN_W + bar * 2, bar, 0.008, 0, 6.0)
+    for dx in (-1, 1):
+        gbox(bm, dx * (CTR_WIN_W / 2 + bar / 2), CTR_WIN_Y, fz + 0.004, bar, CTR_WIN_H, 0.008, 0, 6.0)
+    # top: the push button on its collar, and a raised slot rail like the reference
+    top = CTR_PLATE + CTR_H
+    gbox(bm, 0.05, top + 0.006, -0.01, 0.05, 0.012, 0.04, 0, 6.0)
+    gcyl(bm, (0.05, top + 0.03, -0.01), "y", 0.01, 0.04, 10, 0)
+    gcyl(bm, (0.05, top + 0.052, -0.01), "y", 0.032, 0.008, 16, 0)
+    gbox(bm, -0.035, top + 0.003, 0.02, 0.15, 0.006, 0.012, 0, 6.0)
+    # the lever's boss on the right side
+    gcyl(bm, (CTR_W / 2 + 0.008, CTR_PIVOT[1], 0), "x", 0.028, 0.018, 14, 0)
+    body = new_obj("CounterBody", bm, (pew, dark))
+    # lever: arm up from the pivot, a red bulb on top. Origin = pivot, so Godot can rotate it.
+    bm = bmesh.new()
+    px = 0.012
+    gcyl(bm, (px - 0.004, 0, 0), "x", 0.014, 0.014, 12, 0)                      # hub
+    gbox(bm, px, 0.075, 0, 0.012, 0.15, 0.014, 0, 6.0)                          # arm
+    sph = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.026)
+    bmesh.ops.translate(bm, verts=sph["verts"], vec=G(px, 0.162, 0))
+    for f in {f for v in sph["verts"] for f in v.link_faces}:
+        f.material_index = 1
+    lever = new_obj("Lever", bm, (pew, red))
+    lever.location = G(*CTR_PIVOT)
+    return [body, lever]
+
+
 def main():
     reset()
     os.makedirs(OUT, exist_ok=True)
@@ -370,6 +468,7 @@ def main():
         "d20": build_d20,
         "dice_tray": build_tray,
         "bones_tray": build_bones_tray,
+        "bones_counter": build_bones_counter,
     }
     # build only some:  blender ... --python build_props.py -- bones_tray
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

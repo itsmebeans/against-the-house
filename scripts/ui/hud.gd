@@ -155,7 +155,7 @@ func _refresh_currencies() -> void:
 
 func refresh_station() -> void:
 	var s := world.current_station() if world else null
-	_station_panel.visible = s != null
+	_station_panel.visible = s != null and s.show_panel()
 	if s == null:
 		return
 	_station_title.text = s.display_name().to_upper()
@@ -185,12 +185,11 @@ func refresh_station() -> void:
 func set_focus_ui() -> void:
 	for a in _arrows:
 		a.visible = false
-	_station_panel.visible = true
 	refresh_station()
 
 
 func set_table_ui_visible(v: bool) -> void:
-	_station_panel.visible = v and world != null and world.current_station() != null
+	_station_panel.visible = v and world != null and world.current_station() != null and world.current_station().show_panel()
 	for a in _arrows:
 		a.visible = v
 	if v:

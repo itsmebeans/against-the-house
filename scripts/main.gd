@@ -1119,14 +1119,14 @@ func _run_bones_test(dir: String) -> void:
 	await _shot(dir, "b3_bones_one_die")
 	GameState.debug = false              # so his line can show
 	var shown := bubble.lines_shown
-	st.on_action()                       # roll with one die
+	st.bones.roll()                      # click the tray with one die
 	await get_tree().create_timer(0.2).timeout
 	await _shot(dir, "b4a_line_from_top")
 	await get_tree().create_timer(1.0).timeout
 	print("BONES one die: talking %s, lines %d" % [bubble.is_talking(), bubble.lines_shown - shown])
 	await _shot(dir, "b4_one_die_line")
 	bubble.stop()
-	st.on_action()
+	st.bones.roll()
 	await get_tree().create_timer(0.5).timeout
 	print("BONES one die again: talking %s, lines %d" % [bubble.is_talking(), bubble.lines_shown - shown])
 	bubble.stop()
@@ -1139,6 +1139,32 @@ func _run_bones_test(dir: String) -> void:
 	b.choose(3)                          # swap one for the diamonds die
 	print("BONES after choosing #3: ", b.chosen_kinds(), " buy-in ", b.buy_in())
 	await _shot(dir, "b5_row")
+	# real clicks: the tray rolls, the lever cashes out
+	var tray_hit := world.pick(_to_viewport(_to_screen(st.to_global(BonesGame.TRAY_POS + Vector3(0.1, 0.02, 0)))))
+	print("BONES click tray -> ", tray_hit.get("owner"), " tray meta ", tray_hit.get("collider") and tray_hit.collider.has_meta("tray"))
+	st.on_clicked(tray_hit.collider)
+	await get_tree().create_timer(0.1).timeout
+	print("BONES tray click rolled: ", b.rolling)
+	while b.rolling:
+		await get_tree().process_frame
+	await get_tree().create_timer(0.35).timeout
+	await _shot(dir, "c1_counter_spinning")
+	await get_tree().create_timer(0.9).timeout
+	await _shot(dir, "c2_counter_settled")
+	print("BONES counter shows %s for bank %d (last %s)" % [b.counter.shown(), int(b.bank), b.last_values])
+	if b.in_run:
+		var lever_hit := world.pick(_to_viewport(_to_screen(b.counter.lever.to_global(Vector3(0.012, 0.16, 0)))))
+		print("BONES click lever -> lever meta ", lever_hit.get("collider") and lever_hit.collider.has_meta("lever"))
+		var c0: float = GameState.currencies.cash
+		var bk := b.bank
+		st.on_clicked(lever_hit.collider)
+		await get_tree().create_timer(0.25).timeout
+		await _shot(dir, "c3_lever_down")
+		await get_tree().create_timer(0.6).timeout
+		await _shot(dir, "c4_wheels_cascading")
+		await get_tree().create_timer(1.3).timeout
+		await _shot(dir, "c5_lever_back")
+		print("BONES lever paid %.0f (bank %.0f), counter %s, lever angle %.2f" % [GameState.currencies.cash - c0, bk, b.counter.shown(), b.counter.lever.rotation.x])
 	# play: roll until bust or 5 banked rolls, check the bank; then pay out
 	var bad := 0
 	var runs := 0
@@ -1173,7 +1199,9 @@ func _run_bones_test(dir: String) -> void:
 			if runs == 1:
 				await get_tree().create_timer(0.3).timeout
 				await _shot(dir, "b8_paid")
-	print("BONES 30 rolls: %d mismatches, %d busts, %d payouts ($%.0f)" % [bad, busts, runs, paid_total])
+	await get_tree().create_timer(2.0).timeout
+	print("BONES 30 rolls: %d mismatches, %d busts, %d payouts ($%.0f); counter %s for bank %d" % [bad, busts, runs,
+			paid_total, b.counter.shown(), int(b.bank)])
 	# leave with Bones active -> the table shows Bones; then back to Dice
 	b.payout()
 	st.leave_focus()

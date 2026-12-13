@@ -210,6 +210,7 @@ It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that pr
 ### Dice
 
 - Click the station (or Space) to lean in. In the close-up, clicking the tray (or Choose Dice) opens the Choose Dice menu; Space / Roll rolls (with nothing chosen, Space opens the menu). The menu never opens from the table, so leaning in to switch to Bones doesn't bring it up.
+- Every dice tray's frame uses `tray_wood.png`, a darker brown than the table so it stands out.
 - Dice per suit = copies of that suit's 6 (max 4); the d20 comes with Judgement. The station unlocks with your first 6 (`rank:6` in the Games tab).
 - Ante: `ante_basic` cash per basic die, `ante_minor` of the matching resource per Minor die (Cups = glass, Swords = steel, Pentacles = blood, Wands = karma), `ante_d20` for the d20. Payout = total x `payout_mult`.
 - Dice roll on their own physics layer (2), so they and the tray walls never block clicks.
@@ -226,9 +227,17 @@ It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that pr
 ### Bones (Dice variant)
 
 - Unlocked by the King of Hearts (`unlocked_by` = `k_hearts`). More copies do nothing yet; there are no modifiers yet.
-- A small tray (`bones_tray.glb`, `build_props.py -- bones_tray`) and, on the table below it, a row of every die you own (copies of each suit's 6, the Dice game's unlocks) in suit order, always centred.
-- Click two dice in the row to choose them; the chosen two are lifted onto gold plates. The first two are chosen to start.
-- The first roll of a run pays the buy-in: the Dice game's ante for those two dice. Each roll adds the total x `point_value` to the bank. Rolling `bust_total` (7) busts: the bank is lost. Payout (Enter) banks it as cash any time and ends the run.
-- With fewer than two dice he says the `bones_one_die` line ("Gonna need another die for that, mate."), every time.
+- No panels: the table explains the game. From the top of the view down:
+  - **the counter** (`TallyCounter`, `bones_counter.glb`): a pewter tally counter that holds the bank;
+  - **the tray** (`bones_tray.glb`);
+  - **a row of every die you own** (copies of each suit's 6, the Dice game's unlocks), in suit order, always centred.
+- The camera leans over at an angle so the counter's window faces you.
+- Click two dice in the row to choose them; the chosen two are lifted onto gold plates.
+- Clicking the tray is the only way to roll. The first roll of a run pays the buy-in (the Dice game's ante for those two dice).
+- Each roll adds total x `point_value` to the bank. Each wheel turns once around, then on to its digit, left to right, in about a second.
+- Rolling `bust_total` (7) busts: "BUST" and the wheels run back to 0.
+- The lever with the red bulb cashes out: it comes down, the wheels spin and cascade to 00000, and it slowly rises again.
+- With fewer than two dice he says the `bones_one_die` line, every time.
 - An open bank is paid out if the table is rebuilt (e.g. a new game unlocks).
+- Art: `python tools/make_textures.py counter` (pewter, digit strip, darker tray wood), then `blender ... build_props.py -- bones_counter`. The 5 digit wheels are built in Godot (`tally_counter.gd`) so they can spin. Keep the sizes in step between the two.
 - Test: `godot --path . -- --bonestest=<folder>` (Play (DEBUG) start, never saves). It checks the bank and cash after every roll and prints the mismatches.
