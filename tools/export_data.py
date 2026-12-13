@@ -23,6 +23,7 @@ TABLES = {
     "Card Modifiers": ("card_modifiers", None),
     "Game Stats": ("game_stats", None),
     "Dialogue": ("dialogue", None),
+    "Locked Modifiers": ("locked_modifiers", None),
 }
 
 

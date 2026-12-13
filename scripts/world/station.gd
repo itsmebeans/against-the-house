@@ -33,6 +33,21 @@ func focus_hint() -> String:
 	return ""
 
 
+## Optional on-screen controls while in the close-up (main.gd adds it, and frees it on leaving).
+func make_focus_ui() -> Control:
+	return null
+
+
+## Keys while in the close-up. Return true if handled (main.gd then skips its own handling).
+func focus_input(_ev: InputEvent) -> bool:
+	return false
+
+
+## False while something must finish first (e.g. a hand of 21 being dealt) - Esc waits.
+func can_leave_focus() -> bool:
+	return true
+
+
 ## Rows shown in the station panel: [[label, value], ...]
 func get_info() -> Array:
 	return []

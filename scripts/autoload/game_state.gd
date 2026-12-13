@@ -213,6 +213,26 @@ func unlock_pack(id: String) -> void:
 
 
 ## A game's stat after card modifiers. With 0 copies the base value from "Game Stats" is used.
+# ------------------------------------------------------------------ locked modifiers
+## Is this game extra unlocked? (Locked Modifiers tab, unlocked_by column)
+##   ""/TBD          -> locked (not decided yet)
+##   <card id>       -> own at least one copy
+##   <card id>:<n>   -> own at least n copies
+## The debug panel can force everything open (flag "unlock_all_modifiers").
+func is_unlocked(game: String, id: String) -> bool:
+	if flags.get("unlock_all_modifiers", false):
+		return true
+	var row := Data.locked_modifier(game, id)
+	if row.is_empty():
+		return true    # not a lockable thing
+	var by := str(row.get("unlocked_by", "")).strip_edges()
+	if by == "" or by.to_upper() == "TBD":
+		return false
+	var parts := by.split(":")
+	var need := int(parts[1]) if parts.size() > 1 else 1
+	return get_copies(parts[0]) >= need
+
+
 func stat(game: String, stat_name: String) -> float:
 	var value := float(Data.game_stats.get(game, {}).get(stat_name, 0.0))
 	for row in Data.card_modifiers:

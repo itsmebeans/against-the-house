@@ -57,6 +57,21 @@ The pixelated look comes from rendering 3D at 1/3 resolution (`stretch_shrink` o
 3. Add it to the `match` in `World.rebuild_stations()`.
 4. Card effects: add rows to **Card Modifiers** (L1–L4 per copies owned) and set `active` to TRUE.
 
+### Locked Modifier rule
+
+Every game shows the extras the player hasn't unlocked yet, with a padlock, so they can see there's more to earn.
+- List them in the **Locked Modifiers** tab: `game`, `id`, `name`, `unlocked_by` (blank/TBD = locked, `<card id>` = own 1 copy, `<card id>:<n>` = own n copies).
+- In code, check `GameState.is_unlocked(game, id)`. Draw a locked one with `UiKit.locked_button(text)` or `UiKit.lock_overlay()`.
+- Something not discovered yet shows `UiKit.UNKNOWN_ICON` ("?") instead of its icon (e.g. a dice suit you own no dice of).
+- The debug panel (F1) has a toggle that unlocks all of them.
+
+### 21
+
+- Unlocked by The World (major_21). Click the felt for the top-down view. Space deals / hits, Enter stays, arrow keys change the wager.
+- Game Stats: `max_wager`, `bj_payout` (1.5 = 3:2), `win_payout`, `decks`, `dealer_hits_soft_17`. The dealer peeks for 21.
+- Card faces: `art/textures/cards/<rank>_<suit>.png`, made by `tools/make_textures.py` in The Fool's layout.
+- The screenshot test takes `--hands=N`: it plays N hands and checks every payout.
+
 ### Screen options
 
 - `scripts/autoload/settings.gd` keeps them in `user://settings.cfg`, separate from the save, so test runs remember them too.
@@ -76,7 +91,7 @@ To test real saving from the editor, clear that field. Exported builds never get
 
 ### Screenshot test
 
-`godot --path . -- --shots=<folder> [--intro=1] [--rolls=N]` plays through the main views on a throwaway save and writes PNGs.
+`godot --path . -- --shots=<folder> [--intro=1] [--rolls=N] [--hands=N]` plays through the main views on a throwaway save and writes PNGs.
 It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that print how flat the dice landed and their average.
 
 ### Dice

@@ -25,6 +25,7 @@ var _intro_skipped := false
 var _intro_card: Node3D
 var _title: TitleScreen
 var _menu: Control      # the Esc menu or the options panel, when open
+var _focus_ui: Control  # a station's close-up controls (e.g. 21's Hit / Stay)
 
 
 func _ready() -> void:
@@ -152,6 +153,8 @@ func _set_mode(m: Mode, instant := false) -> void:
 		var cs := world.current_station()
 		if cs and cs.focused:
 			cs.focused = false   # leaving the close-up some other way (shop, collection...)
+		if is_instance_valid(_focus_ui):
+			_focus_ui.queue_free()
 	mode = m
 	hud.close_jump_menu()
 	var dur := 0.0 if instant else 0.45
@@ -299,8 +302,11 @@ func _focus_input(ev: InputEvent) -> void:
 	if s == null:
 		_set_mode(Mode.TABLE)
 		return
+	if s.focus_input(ev):
+		return
 	if ev.is_action_pressed("back") or ev.is_action_pressed("look_up") or ev.is_action_pressed("look_down"):
-		s.leave_focus()
+		if s.can_leave_focus():
+			s.leave_focus()
 	elif ev.is_action_pressed("action"):
 		s.on_action()
 	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
@@ -326,6 +332,11 @@ func _on_station_focus(active: bool, s: Station) -> void:
 	if active:
 		_set_mode(Mode.FOCUS)
 		world.focus(s)
+		if is_instance_valid(_focus_ui):
+			_focus_ui.queue_free()
+		_focus_ui = s.make_focus_ui()
+		if _focus_ui:
+			_ui_root.add_child(_focus_ui)
 	elif mode == Mode.FOCUS:
 		_set_mode(Mode.TABLE)
 
@@ -573,14 +584,84 @@ func _run_screenshot_test(dir: String) -> void:
 	await get_tree().create_timer(1.2).timeout
 	await _shot(dir, "9_far_station")
 	await _dice_test(dir)
+	await _twenty_one_test(dir)
 	get_tree().quit()
 
 
+func _twenty_one_test(dir: String) -> void:
+	GameState.add_card("major_21")
+	await get_tree().create_timer(0.3).timeout
+	var idx := -1
+	for i in world.stations.size():
+		if world.stations[i] is TwentyOneStation:
+			idx = i
+	_jump_to(idx)
+	await get_tree().create_timer(1.8).timeout
+	await _shot(dir, "17_21_station")
+	var st: TwentyOneStation = world.current_station()
+	st.on_clicked(null)
+	await get_tree().create_timer(0.9).timeout
+	await _shot(dir, "18_21_focus")
+	st.deal()
+	while st._busy:
+		await get_tree().process_frame
+	await _shot(dir, "19_21_dealt")
+	await _play_21_hand(st)
+	await get_tree().create_timer(0.4).timeout
+	await _shot(dir, "20_21_result")
+	# bulk hands: check every payout adds up and the outcome mix looks like Blackjack
+	var hands := int(_cmd_arg("hands") if _cmd_arg("hands") != "" else "0")
+	if hands > 0:
+		Engine.time_scale = 8.0
+		var tally := {}
+		var bad := 0
+		for h in hands:
+			var before: float = GameState.currencies.cash
+			st.deal()
+			while st._busy:
+				await get_tree().process_frame
+			await _play_21_hand(st)
+			var net: float = GameState.currencies.cash - before
+			var pv: int = TwentyOneStation.hand_value(st._player)[0]
+			var dv: int = TwentyOneStation.hand_value(st._dealer)[0]
+			var two21: bool = st._player.size() == 2 and pv == 21
+			var d21: bool = st._dealer.size() == 2 and dv == 21
+			var expect := 0.0
+			if two21 and d21: expect = 0.0
+			elif two21: expect = st.wager * 1.5
+			elif d21: expect = -st.wager
+			elif pv > 21: expect = -st.wager
+			elif dv > 21 or pv > dv: expect = st.wager
+			elif pv == dv: expect = 0.0
+			else: expect = -st.wager
+			if not is_equal_approx(net, expect) or (st._dealer.size() > 2 and TwentyOneStation.hand_value(st._dealer.slice(0, -1))[0] >= 17):
+				bad += 1
+				print("21 MISMATCH ", st._player, st._dealer, " net ", net, " expected ", expect)
+			var key := "bj" if two21 and not d21 else ("win" if expect > 0 else ("push" if expect == 0 else "lose"))
+			tally[key] = tally.get(key, 0) + 1
+		Engine.time_scale = 1.0
+		print("21 HANDS %d  %s  mismatches %d" % [hands, tally, bad])
+	st.leave_focus()
+	await get_tree().create_timer(0.6).timeout
+
+
+## Simple test player: hit below 17, then stay.
+func _play_21_hand(st: TwentyOneStation) -> void:
+	while st.phase == TwentyOneStation.Phase.PLAYER:
+		if TwentyOneStation.hand_value(st._player)[0] < 17:
+			st.hit()
+		else:
+			st.stay()
+		await get_tree().process_frame
+		while st._busy:
+			await get_tree().process_frame
+
+
 func _dice_test(dir: String) -> void:
-	for suit in Data.SUIT_ORDER:
+	# some suits left out on purpose, so the menu shows locked slots and "?" rows
+	for suit in ["hearts", "spades", "clubs", "cups", "wands"]:
 		for i in (4 if suit in ["hearts", "cups", "wands"] else 2):
 			GameState.add_card("6_" + suit)
-	GameState.add_card("major_20")
 	for p in Data.packs:
 		GameState.unlock_pack(p)
 	_set_mode(Mode.SHOP)

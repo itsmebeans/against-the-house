@@ -37,6 +37,8 @@ var cards: Dictionary = {}
 var games: Dictionary = {}
 var packs: Dictionary = {}
 var card_modifiers: Array = []
+## Extras each game shows as locked until earned (Locked Modifiers tab): {game, id, name, unlocked_by, ...}
+var locked_modifiers: Array = []
 var game_stats: Dictionary = {}   # game_id -> {stat: float}
 var dialogue: Dictionary = {}     # trigger -> Array[String], in order
 
@@ -60,6 +62,7 @@ func load_data() -> void:
 	games = d.get("games", {})
 	packs = d.get("packs", {})
 	card_modifiers = d.get("card_modifiers", [])
+	locked_modifiers = d.get("locked_modifiers", [])
 	game_stats = {}
 	for row in d.get("game_stats", []):
 		var g: Dictionary = game_stats.get_or_add(str(row.game), {})
@@ -107,6 +110,14 @@ func card_icon(id: String) -> Texture2D:
 	if c.get("type") == "major":
 		return load("res://art/icons/major/%s.png" % id)
 	return load("res://art/icons/suits/%s.png" % c.get("suit", "hearts"))
+
+
+## The Locked Modifiers row for game/id, or {}.
+func locked_modifier(game: String, id: String) -> Dictionary:
+	for row in locked_modifiers:
+		if str(row.game) == game and str(row.id) == id:
+			return row
+	return {}
 
 
 func currency_icon(id: String) -> Texture2D:

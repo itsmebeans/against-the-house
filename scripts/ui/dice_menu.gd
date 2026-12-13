@@ -96,7 +96,18 @@ func _ready() -> void:
 func _row(kind: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	var name_l := UiKit.label("Major (d20)" if kind == "d20" else kind.capitalize(), 15)
+	# Suit icon - or "?" while you own none of that suit's dice (Locked Modifier rule).
+	var known := available(kind) > 0
+	var suit_icon: TextureRect
+	if not known:
+		suit_icon = UiKit.icon(UiKit.UNKNOWN_ICON, 22, UiKit.DIM)
+	elif kind == "d20":
+		suit_icon = UiKit.icon(Data.card_icon("major_20"), 22, Data.DICE_COLORS.d20[1])
+	else:
+		suit_icon = UiKit.icon(load("res://art/icons/suits/%s.png" % kind), 22, Data.SUIT_COLORS[kind].lightened(0.25))
+	row.add_child(suit_icon)
+	var name_l := UiKit.label(("Major (d20)" if kind == "d20" else kind.capitalize()) if known else "???", 15,
+			UiKit.INK if known else UiKit.DIM)
 	name_l.custom_minimum_size = Vector2(96, 0)
 	row.add_child(name_l)
 	var list: Array = []
@@ -106,7 +117,7 @@ func _row(kind: String) -> HBoxContainer:
 		row.add_child(t)
 		list.append(t)
 	_toggles[kind] = list
-	if kind != "d20":
+	if kind != "d20" and known:   # an unknown suit's currency would give it away
 		var cur := Die.ante_currency(kind)
 		var hint := UiKit.icon(Data.currency_icon(cur), 16, Color(1, 0.4, 0.4) if cur == "blood" else Color.WHITE)
 		hint.tooltip_text = "Ante paid in " + cur
@@ -182,7 +193,13 @@ class DieToggle:
 	func set_state(is_usable: bool, is_selected: bool) -> void:
 		usable = is_usable
 		selected = is_selected
-		tooltip_text = "" if usable else ("Needs Judgement" if kind == "d20" else "Needs another 6 of " + kind.capitalize())
+		# once you know the suit, the tooltip says how to get more; unknown suits stay a mystery
+		if usable:
+			tooltip_text = ""
+		elif DiceMenu.available(kind) > 0:
+			tooltip_text = "Locked - get another 6 of %s" % kind.capitalize()
+		else:
+			tooltip_text = "Locked"
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if usable else Control.CURSOR_ARROW
 		queue_redraw()
 
@@ -193,8 +210,11 @@ class DieToggle:
 	func _draw() -> void:
 		var r := Rect2(Vector2(3, 3), size - Vector2(6, 6))
 		if not usable:
+			# locked slot: dark socket with a padlock (Locked Modifier rule)
 			draw_rect(r, Color(0, 0, 0, 0.35))
 			draw_rect(r, Color(0.3, 0.25, 0.2, 0.6), false, 1.0)
+			var lock_r := Rect2(r.get_center() - Vector2(9, 9), Vector2(18, 18))
+			draw_texture_rect(UiKit.LOCK_ICON, lock_r, false, Color(UiKit.GOLD, 0.75))
 			return
 		var cols: Array = Data.DICE_COLORS[kind]
 		var a := 1.0 if selected else 0.35

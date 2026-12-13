@@ -26,6 +26,9 @@ func _ready() -> void:
 			for s in Data.SUIT_ORDER:
 				GameState.add_card("6_" + s)],
 		["Give Judgement (d20)", func(): GameState.add_card("major_20")],
+		["Give The World (21)", func(): GameState.add_card("major_21")],
+		["Toggle: unlock all locked modifiers", func():
+			GameState.flags["unlock_all_modifiers"] = not GameState.flags.get("unlock_all_modifiers", false)],
 		["Unlock every pack", func():
 			for p in Data.packs:
 				GameState.unlock_pack(p)],

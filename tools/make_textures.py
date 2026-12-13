@@ -99,6 +99,90 @@ def fool_card():
     return im.convert("RGB")
 
 
+SUIT_RGB = {"hearts": (219, 33, 46), "diamonds": (245, 115, 26), "spades": (31, 31, 38), "clubs": (31, 51, 140)}
+RANKS = ["a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "j", "q", "k"]
+
+
+def _tinted_icon(path, size, rgb):
+    """Greyscale icon -> tinted, hard-edged RGBA (white parts take the tint, dark outline stays dark)."""
+    icon = Image.open(path).convert("RGBA").resize((size, size), Image.Resampling.NEAREST)
+    px = icon.load()
+    for y in range(size):
+        for x in range(size):
+            r, g, b, a = px[x, y]
+            if a < 128:
+                px[x, y] = (0, 0, 0, 0)
+                continue
+            k = r / 255.0
+            px[x, y] = (clamp(rgb[0] * k), clamp(rgb[1] * k), clamp(rgb[2] * k), 255)
+    return icon
+
+
+def _pixel_text(d, xy, text, size, fill, anchor="la"):
+    """Text without anti-aliasing (drawn as a 1-bit mask)."""
+    try:
+        font = ImageFont.truetype("arialbd.ttf", size)
+    except OSError:
+        font = ImageFont.load_default()
+    box = d.textbbox((0, 0), text, font=font, anchor=anchor)
+    mask = Image.new("1", (box[2] - box[0] + 2, box[3] - box[1] + 2), 0)
+    ImageDraw.Draw(mask).text((-box[0] + 1, -box[1] + 1), text, font=font, fill=1, anchor=anchor)
+    d.bitmap((xy[0] + box[0] - 1, xy[1] + box[1] - 1), mask, fill=fill)
+
+
+def playing_card(rank, suit):
+    """Standard card in the same layout as The Fool: dark outline, coloured inner border,
+    big centre icon, rank in the corners. 64x88."""
+    rgb = SUIT_RGB[suit]
+    court = rank in ("j", "q", "k")
+    im = Image.new("RGBA", (64, 88), (236, 226, 204, 255))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 63, 87], outline=(20, 10, 30))
+    # court cards get The Fool's gold border; the rest use their suit colour
+    d.rectangle([3, 3, 60, 84], outline=(200, 160, 60) if court else rgb)
+    icon = _tinted_icon(os.path.join(ICONS, "suits", suit + ".png"), 40 if rank in ("a", "j", "q", "k") else 32, rgb)
+    im.alpha_composite(icon, ((64 - icon.width) // 2, (88 - icon.height) // 2))
+    # corner: rank + small pip, drawn on its own so the centre icon never gets copied into it
+    corner = Image.new("RGBA", (18, 28), (0, 0, 0, 0))
+    _pixel_text(ImageDraw.Draw(corner), (1, 0), rank.upper(), 13, rgb)
+    corner.alpha_composite(_tinted_icon(os.path.join(ICONS, "suits", suit + ".png"), 10, rgb), (2, 16))
+    im.alpha_composite(corner, (5, 5))
+    im.alpha_composite(corner.rotate(180), (64 - 5 - 18, 88 - 5 - 28))
+    return im.convert("RGB")
+
+
+def lock_icon():
+    """48px padlock in the icon style (white body, dark outline) - tinted in game."""
+    im = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    dark = (17, 17, 17, 255)
+    d.arc([12, 4, 35, 30], 180, 360, fill=dark, width=8)      # shackle outline
+    d.arc([14, 6, 33, 28], 180, 360, fill=(170, 170, 170, 255), width=4)
+    d.rectangle([14, 16, 16, 22], fill=(170, 170, 170, 255))
+    d.rectangle([31, 16, 33, 22], fill=(170, 170, 170, 255))
+    d.rectangle([8, 20, 39, 44], fill=dark)                  # body
+    d.rectangle([10, 22, 37, 42], fill=(255, 255, 255, 255))
+    d.rectangle([10, 22, 37, 25], fill=(220, 220, 220, 255))
+    d.ellipse([20, 28, 27, 35], fill=dark)                   # keyhole
+    d.rectangle([22, 33, 25, 39], fill=dark)
+    return im
+
+
+def unknown_icon():
+    """48px "?" in the icon style, for things not discovered yet."""
+    im = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    try:
+        font = ImageFont.truetype("arialbd.ttf", 40)
+    except OSError:
+        font = ImageFont.load_default()
+    for ox in (-2, 0, 2):
+        for oy in (-2, 0, 2):
+            d.text((24 + ox, 25 + oy), "?", font=font, fill=(17, 17, 17, 255), anchor="mm")
+    d.text((24, 25), "?", font=font, fill=(255, 255, 255, 255), anchor="mm")
+    return Image.eval(im, lambda v: 255 if v > 127 else 0) if False else im.quantize(colors=4).convert("RGBA")
+
+
 def fabric(base, w=32, h=32, var=10):
     im = Image.new("RGB", (w, h))
     px = im.load()
@@ -183,6 +267,13 @@ def main():
         d6_atlas(body, pip).save(os.path.join(OUT, "dice", f"d6_{suit}.png"))
     d20_atlas().save(os.path.join(OUT, "dice", "d20.png"))
     tray_felt().save(os.path.join(OUT, "felt.png"))
+    os.makedirs(os.path.join(OUT, "cards"), exist_ok=True)
+    for suit in SUIT_RGB:
+        for rank in RANKS:
+            playing_card(rank, suit).save(os.path.join(OUT, "cards", f"{rank}_{suit}.png"))
+    os.makedirs(os.path.join(ICONS, "ui"), exist_ok=True)
+    lock_icon().save(os.path.join(ICONS, "ui", "lock.png"))
+    unknown_icon().save(os.path.join(ICONS, "ui", "unknown.png"))
     print("Textures written to", os.path.relpath(OUT, ROOT))
 
 

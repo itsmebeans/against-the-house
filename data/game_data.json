@@ -1682,9 +1682,9 @@
    "name": "21",
    "order": 11,
    "unlocked_by": "major_21",
-   "status": "Planned",
+   "status": "Built",
    "variant_of": "",
-   "notes": ""
+   "notes": "Blackjack vs the man. Wager up to $10, 21 in two cards pays 3:2, other wins 1:1. Split / Double Down locked (Locked Modifiers tab)."
   },
   "stud": {
    "id": "stud",
@@ -1994,6 +1994,36 @@
    "stat": "payout_mult",
    "value": 1,
    "notes": "Payout = total of all dice x this, in cash"
+  },
+  {
+   "game": "twenty_one",
+   "stat": "max_wager",
+   "value": 10,
+   "notes": "Highest wager per hand ($1 steps)"
+  },
+  {
+   "game": "twenty_one",
+   "stat": "bj_payout",
+   "value": 1.5,
+   "notes": "21 in your first two cards pays this x wager (3:2)"
+  },
+  {
+   "game": "twenty_one",
+   "stat": "win_payout",
+   "value": 1,
+   "notes": "Any other win pays this x wager (1:1); push returns the wager"
+  },
+  {
+   "game": "twenty_one",
+   "stat": "decks",
+   "value": 4,
+   "notes": "Decks in the shoe; reshuffled when under 15 cards"
+  },
+  {
+   "game": "twenty_one",
+   "stat": "dealer_hits_soft_17",
+   "value": 0,
+   "notes": "0 = dealer stands on all 17s, 1 = hits soft 17"
   }
  ],
  "dialogue": [
@@ -2068,6 +2098,24 @@
    "speaker": "man",
    "text": "[placeholder]",
    "notes": "Blood reached 0"
+  }
+ ],
+ "locked_modifiers": [
+  {
+   "game": "twenty_one",
+   "id": "split",
+   "name": "Split",
+   "unlocked_by": "TBD",
+   "status": "Planned",
+   "description": "Split a pair into two hands."
+  },
+  {
+   "game": "twenty_one",
+   "id": "double_down",
+   "name": "Double Down",
+   "unlocked_by": "TBD",
+   "status": "Planned",
+   "description": "Double the wager for exactly one more card."
   }
  ]
 }

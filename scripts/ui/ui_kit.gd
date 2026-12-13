@@ -76,6 +76,31 @@ static func button(text: String, cb: Callable, size := 18) -> Button:
 	return b
 
 
+const LOCK_ICON := preload("res://art/icons/ui/lock.png")
+const UNKNOWN_ICON := preload("res://art/icons/ui/unknown.png")
+
+
+## The standard look for a game extra the player hasn't unlocked yet: a disabled button with a padlock.
+## Every game shows its locked extras this way, so players can see there's more to earn.
+static func locked_button(text: String, size := 18) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.icon = LOCK_ICON
+	b.disabled = true
+	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_constant_override("icon_max_width", int(size * 1.1))
+	b.add_theme_color_override("icon_disabled_color", Color(GOLD, 0.8))
+	b.tooltip_text = "Locked - not unlocked yet"
+	return b
+
+
+## A padlock to lay over a locked slot (centred, ignores the mouse).
+static func lock_overlay(px := 20) -> TextureRect:
+	var r := icon(LOCK_ICON, px, Color(GOLD, 0.85))
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
 static func icon(tex: Texture2D, px := 24, tint := Color.WHITE) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = tex

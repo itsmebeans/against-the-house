@@ -123,6 +123,8 @@ func rebuild_stations(keep_position := false) -> void:
 				s = CoinFlipStation.new()
 			"dice":
 				s = DiceStation.new()
+			"twenty_one":
+				s = TwentyOneStation.new()
 			_:
 				s = PlaceholderStation.new()
 		s.game_id = gid
