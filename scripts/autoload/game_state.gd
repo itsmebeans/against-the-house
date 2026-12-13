@@ -20,22 +20,41 @@ var unlocked_packs: Array = []
 var flags: Dictionary = {}
 var ended := false
 var saving_enabled := true
-## True once the player has pressed Play (automation doesn't run on the title screen).
+## True once the player has started a game (automation and autosave don't run on the title screen).
 var playing := false
+## Play (DEBUG): no dialogue or cutscenes, debug_start_* currencies, never saves.
+var debug := false
+var _nosave_arg := false
 
 var _autosave_timer := 0.0
 
 
 func _ready() -> void:
-	# Test run: start fresh every launch and never touch the save file.
-	if "--nosave" in OS.get_cmdline_user_args():
-		saving_enabled = false
-		new_game()
-	elif not load_game():
-		new_game()
+	# Every launch starts on the title with an empty table; New Game / Play (DEBUG) set up the state.
+	# --nosave: never touch the save file, even from New Game.
+	_nosave_arg = "--nosave" in OS.get_cmdline_user_args()
+	saving_enabled = not _nosave_arg
+	new_game()
+
+
+## New Game: a fresh save, the opening cutscene, start_* currencies (Config tab).
+## Play (DEBUG): no dialogue or cutscenes, debug_start_* currencies, and it never saves.
+func start_fresh(debug_mode: bool) -> void:
+	debug = debug_mode
+	saving_enabled = not _nosave_arg and not debug_mode
+	if saving_enabled and FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	new_game()
+	if debug_mode:
+		flags["intro_done"] = true
+		flags["seen_shop"] = true
+		add_card("major_00")   # what the opening would have given you
+	save_game()
 
 
 func _process(delta: float) -> void:
+	if not playing:
+		return
 	_autosave_timer += delta
 	if _autosave_timer >= Data.cfg_f("autosave_seconds", 15.0):
 		_autosave_timer = 0.0
@@ -51,7 +70,8 @@ func _notification(what: int) -> void:
 func new_game() -> void:
 	currencies = {}
 	for id in Data.currencies:
-		currencies[id] = Data.cfg_f("start_" + id, 0.0)   # Config tab: start_cash, start_glass, ...
+		# Config tab: start_cash, start_glass, ... (New Game) / debug_start_cash, ... (Play (DEBUG))
+		currencies[id] = Data.cfg_f(("debug_start_" if debug else "start_") + id, 0.0)
 	copies = {}
 	discovered = {}
 	unlocked_games = []

@@ -29,6 +29,19 @@ func on_clicked(_collider: Node) -> void:
 	pass  # main.gd checks for the Man and opens the shop
 
 
+## The opening: he walks out of the darkness to his seat (from wherever z he was put).
+func walk_in(dur: float) -> void:
+	var t := create_tween()
+	t.tween_property(self, "position:z", Z, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	# a slow, heavy sway as he walks
+	var steps := maxi(2, roundi(dur / 0.7))
+	var b := create_tween()
+	for i in steps:
+		b.tween_property(model, "position:y", 0.025, dur / steps * 0.5).set_trans(Tween.TRANS_SINE)
+		b.tween_property(model, "position:y", 0.0, dur / steps * 0.5).set_trans(Tween.TRANS_SINE)
+	await t.finished
+
+
 ## Screen-space anchor for his speech bubble (above the hat).
 func bubble_anchor() -> Vector3:
 	return global_position + Vector3(0.3, 1.6, 0)

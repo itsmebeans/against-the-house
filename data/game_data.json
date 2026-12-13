@@ -1,8 +1,8 @@
 {
  "config": {
-  "start_cash": 10000,
-  "start_blood": 100,
-  "start_karma": 100,
+  "start_cash": 10,
+  "start_blood": 10,
+  "start_karma": 0,
   "win_cash": 1000000,
   "cardboard_card_cost": 5,
   "max_copies_basic": 4,
@@ -12,9 +12,15 @@
   "offline_earnings": false,
   "move_time": 0.55,
   "station_spacing": 2.6,
-  "start_cardboard": 1000,
-  "start_glass": 100,
-  "start_steel": 100
+  "start_cardboard": 0,
+  "start_glass": 0,
+  "start_steel": 0,
+  "debug_start_cash": 10000,
+  "debug_start_blood": 100,
+  "debug_start_karma": 100,
+  "debug_start_cardboard": 1000,
+  "debug_start_glass": 100,
+  "debug_start_steel": 100
  },
  "currencies": {
   "cash": {
@@ -1837,10 +1843,10 @@
    "card_id": "2_spades",
    "game": "coin_flip",
    "stat": "payout_ratio",
-   "L0": 2,
-   "L1": 4,
-   "L2": 6,
-   "L3": 8,
+   "L0": 1,
+   "L1": 3,
+   "L2": 5,
+   "L3": 7,
    "L4": 10,
    "active": true,
    "notes": "Heads pays coin value x this (plus the coin back)",
@@ -1942,8 +1948,8 @@
   {
    "game": "coin_flip",
    "stat": "payout_ratio",
-   "value": 2,
-   "notes": "Heads pays coin value x this - winnings only, the coin is not returned (2 of Spades)"
+   "value": 1,
+   "notes": "Heads pays coin value x this, plus the coin back (2 of Spades)"
   },
   {
    "game": "coin_flip",
@@ -2044,8 +2050,8 @@
   {
    "game": "coin_flip",
    "stat": "returns_ante",
-   "value": 0,
-   "notes": "1 = a win also gives the ante back. Game-wide rule: 0 (winnings only) unless set here"
+   "value": 1,
+   "notes": "1 = heads also gives the coin back (exception to the winnings-only rule)"
   },
   {
    "game": "dice",
@@ -2066,32 +2072,48 @@
    "trigger": "intro",
    "order": 1,
    "speaker": "man",
-   "text": "[placeholder]",
-   "notes": "Player wakes at the table"
+   "text": "I thought you would have learned by now...",
+   "notes": "He walks out of the dark to his seat"
   },
   {
    "id": "intro_02",
    "trigger": "intro",
    "order": 2,
    "speaker": "man",
-   "text": "[placeholder]",
-   "notes": "Explains the deal: earn enough to escape"
+   "text": "You never bet against the house.",
+   "notes": ""
   },
   {
    "id": "intro_03",
    "trigger": "intro",
    "order": 3,
    "speaker": "man",
-   "text": "[placeholder]",
-   "notes": "Slides The Fool across the table"
+   "text": "...",
+   "notes": ""
   },
   {
    "id": "intro_04",
-   "trigger": "intro_after_card",
+   "trigger": "intro",
+   "order": 4,
+   "speaker": "man",
+   "text": "So be it, strange pilgrim.",
+   "notes": "Then he places The Fool on the table"
+  },
+  {
+   "id": "intro_05",
+   "trigger": "intro_card",
    "order": 1,
    "speaker": "man",
-   "text": "[placeholder]",
-   "notes": "After The Fool unlocks Coin Flip"
+   "text": "For the querent:",
+   "notes": "The Fool is on the table"
+  },
+  {
+   "id": "intro_06",
+   "trigger": "intro_card",
+   "order": 2,
+   "speaker": "man",
+   "text": "<i>The Fool.</i>",
+   "notes": "<i>...</i> = italics. Then the player picks it up -> Embark"
   },
   {
    "id": "shop_open",

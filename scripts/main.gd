@@ -21,11 +21,11 @@ var banner: Label
 var end_panel: PanelContainer
 var _ui_root: Control
 var _refresh_t := 0.0
-var _intro_skipped := false
 var _intro_card: Node3D
 var _title: TitleScreen
 var _menu: Control      # the Esc menu or the options panel, when open
 var _focus_ui: Control  # a station's close-up controls (e.g. 21's Hit / Stay)
+var _debug_tag: Label
 
 
 func _ready() -> void:
@@ -40,35 +40,37 @@ func _ready() -> void:
 	GameState.game_won.connect(_on_won)
 	GameState.game_lost.connect(_on_lost)
 	GameState.card_changed.connect(_on_card_changed)
-	if "--skipintro" in OS.get_cmdline_user_args() and not GameState.flags.get("intro_done", false):
-		GameState.flags["intro_done"] = true
-		GameState.add_card("major_00")   # what the intro would have given you
-	if not GameState.saving_enabled:
-		var tag := UiKit.label("TEST RUN - not saving", 13, UiKit.BAD)
-		UiKit.anchor(tag, 1.0, 1.0, Vector2(-10, -6), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
-		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_ui_root.add_child(tag)
+	_debug_tag = UiKit.label("TEST RUN - not saving", 13, UiKit.BAD)
+	UiKit.anchor(_debug_tag, 1.0, 1.0, Vector2(-10, -6), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
+	_debug_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_debug_tag.visible = not GameState.saving_enabled
+	_ui_root.add_child(_debug_tag)
 	var shots := _cmd_arg("shots")
 	if shots != "":
 		_run_screenshot_test(shots)
 	elif _cmd_arg("uitest") != "":
 		_run_ui_test(_cmd_arg("uitest"))
+	elif "--debug" in OS.get_cmdline_user_args():
+		_start_game(true)   # straight into Play (DEBUG)
 	else:
 		_show_title()
 
 
-func _start_game() -> void:
+## New Game (debug_mode false): fresh save + the opening. Play (DEBUG): no dialogue or cutscenes.
+func _start_game(debug_mode: bool) -> void:
+	GameState.start_fresh(debug_mode)
 	GameState.playing = true
+	_debug_tag.visible = not GameState.saving_enabled
+	_debug_tag.text = "DEBUG - not saving" if GameState.debug else "TEST RUN - not saving"
 	if not GameState.flags.get("intro_done", false):
 		_play_intro()
 	else:
-		_set_mode(Mode.ENDED if GameState.ended else Mode.TABLE, true)
-		if GameState.ended:
-			_show_end(GameState.get_currency("cash") >= Data.cfg_f("win_cash"))
+		_set_mode(Mode.TABLE, true)
 
 
 func _process(delta: float) -> void:
 	_update_watched()
+	_intro_process(delta)
 	_refresh_t += delta
 	if _refresh_t > 0.25:
 		_refresh_t = 0.0
@@ -149,7 +151,7 @@ func _toggle(target: Mode) -> void:
 
 
 func _set_mode(m: Mode, instant := false) -> void:
-	if mode == Mode.CUTSCENE and m != Mode.TABLE and m != Mode.ENDED:
+	if mode == Mode.CUTSCENE and m != Mode.TABLE and m != Mode.ENDED and m != Mode.COLLECTION:
 		return
 	if m != Mode.FOCUS and m != Mode.MENU:
 		var cs := world.current_station()
@@ -177,6 +179,9 @@ func _set_mode(m: Mode, instant := false) -> void:
 	_fade_control(shop, m == Mode.SHOP, dur)
 	if m == Mode.TABLE:
 		_maybe_say_pending.call_deferred()
+		if GameState.flags.get("fool_banner", false):
+			GameState.flags.erase("fool_banner")
+			_flash_banner("THE FOOL\nCoin Flip unlocked")
 	if m == Mode.SHOP:
 		shop.refresh()
 		if not GameState.flags.get("seen_shop", false):
@@ -206,15 +211,18 @@ func _update_watched() -> void:
 
 # ------------------------------------------------------------------ title, menus
 func _show_title() -> void:
+	GameState.playing = false
 	_set_mode(Mode.TITLE, true)
 	_title = TitleScreen.new()
 	_ui_root.add_child(_title)
-	_title.play_pressed.connect(func():
+	var leave := func(debug_mode: bool):
 		_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var t := _title.create_tween()
 		t.tween_property(_title, "modulate:a", 0.0, 0.4)
 		t.tween_callback(_title.queue_free)
-		_start_game())
+		_start_game(debug_mode)
+	_title.new_game_pressed.connect(leave.bind(false))
+	_title.debug_pressed.connect(leave.bind(true))
 	_title.options_pressed.connect(func():
 		_title.set_menu_visible(false)
 		_open_options(func(): _title.set_menu_visible(true)))
@@ -257,6 +265,8 @@ func _open_pause_menu() -> void:
 		_open_options(func(): p.visible = true), 20))
 	v.add_child(UiKit.button("Main menu", func():
 		GameState.save_game()
+		GameState.playing = false
+		GameState.new_game()   # empty table behind the title (the save file is left as it was)
 		get_tree().reload_current_scene(), 20))
 	v.add_child(UiKit.button("Quit", _quit, 20))
 	p.set_meta("close", close)
@@ -277,9 +287,7 @@ func _input(ev: InputEvent) -> void:
 # ------------------------------------------------------------------ input
 func _unhandled_input(ev: InputEvent) -> void:
 	if mode == Mode.CUTSCENE:
-		if ev.is_action_pressed("back"):
-			_skip_intro()
-		return
+		return   # the opening can't be skipped: only his lines and Embark take input
 	if mode == Mode.ENDED or mode == Mode.MENU or mode == Mode.TITLE or bubble.is_talking():
 		return
 	if mode == Mode.FOCUS:
@@ -432,70 +440,105 @@ func _reload_data() -> void:
 
 
 # ------------------------------------------------------------------ intro
+## The opening (New Game only). The player can only advance his lines and press Embark.
+##   2s of dark room -> he walks out of the darkness to his seat -> "intro" lines -> he places The Fool
+##   -> "intro_card" lines -> you pick it up and look at it -> [Embark] -> the card goes away, the Collection
+##   opens, scrolls to the bottom, and a second later The Fool is added. Then the game is yours.
+signal _embarked
+
+
 func _play_intro() -> void:
-	_intro_skipped = false
 	_set_mode(Mode.CUTSCENE, true)
+	world.man.position.z = Man.Z - 5.0          # out in the dark beyond the lamp
 	post.set_shader_parameter("fade", 1.0)
 	var t := create_tween()
-	t.tween_property(post, "shader_parameter/fade", 0.0, 2.5)
-	await t.finished
-	if _intro_skipped:
-		return
+	t.tween_property(post, "shader_parameter/fade", 0.0, 1.2)
+	await get_tree().create_timer(2.0).timeout
+	await world.man.walk_in(3.2)
 	bubble.say_trigger("intro")
 	await bubble.finished
-	if _intro_skipped:
-		return
-	# He slides a card across the table, face down, then it turns over: The Fool.
+
+	# He places The Fool on the table, face down, and turns it over.
 	_intro_card = Props.spawn(Props.CARD)
 	Props.set_card_face(_intro_card, FOOL_TEX)
 	_intro_card.scale = Vector3.ONE * 1.8
-	_intro_card.position = Vector3(world.rig.position.x - 0.25, 0.952, -0.6)
-	_intro_card.rotation = Vector3(PI, 0.4, 0)
+	var x := world.rig.position.x
+	_intro_card.position = Vector3(x + 0.12, 1.25, -0.75)
+	_intro_card.rotation = Vector3(PI, 0.5, 0)
 	world.add_child(_intro_card)
 	var s := create_tween()
-	s.tween_property(_intro_card, "position", Vector3(world.rig.position.x - 0.32, 0.952, 0.22), 1.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	s.parallel().tween_property(_intro_card, "rotation:y", 0.0, 1.1)
-	s.tween_interval(0.4)
+	s.tween_property(_intro_card, "position", Vector3(x, 0.952, 0.12), 1.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	s.parallel().tween_property(_intro_card, "rotation:y", 0.0, 1.0)
+	s.tween_interval(0.35)
 	s.tween_property(_intro_card, "position:y", 1.02, 0.2)
 	s.parallel().tween_property(_intro_card, "rotation:x", 0.0, 0.4).set_trans(Tween.TRANS_BACK)
 	s.tween_property(_intro_card, "position:y", 0.952, 0.15)
 	await s.finished
-	if _intro_skipped:
-		return
-	world.set_view(World.View.TABLE, 0.6)
-	GameState.add_card("major_00")
-	_flash_banner("THE FOOL\nCoin Flip unlocked")
-	await get_tree().create_timer(1.2).timeout
-	if _intro_skipped:
-		return
-	bubble.say_trigger("intro_after_card")
+	bubble.say_trigger("intro_card")
 	await bubble.finished
-	if _intro_skipped:
-		return
-	_finish_intro()
 
+	# You pick it up and look at it up close.
+	var cam := world.camera
+	var held := Transform3D(Basis.from_euler(Vector3(PI / 2.0, 0, 0)), Vector3(0, -0.005, -0.2))
+	var from := _intro_card.global_transform
+	var pick := create_tween()
+	pick.tween_method(func(k: float):
+		var to := cam.global_transform * held
+		_intro_card.global_transform = from.interpolate_with(to, k), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await pick.finished
+	world.remove_child(_intro_card)
+	cam.add_child(_intro_card)                  # now it moves with your view
+	_intro_card.transform = held
+	_intro_card.scale = Vector3.ONE
+	# the lamp is behind the card now: a soft warm light from your side so you can see it
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.82, 0.6)
+	glow.light_energy = 0.9
+	glow.omni_range = 0.6
+	glow.position = Vector3(0.05, 0.12, 0.05)
+	cam.add_child(glow)
+	_intro_glow = glow
+	_intro_sway = true
 
-func _skip_intro() -> void:
-	if _intro_skipped:
-		return
-	_intro_skipped = true
-	bubble.visible = false
-	post.set_shader_parameter("fade", 0.0)
-	_finish_intro()
+	var embark := UiKit.button("Embark", func(): _embarked.emit(), 26)
+	embark.custom_minimum_size = Vector2(220, 0)
+	UiKit.anchor(embark, 0.5, 0.88, Vector2(-110, 0))
+	embark.modulate.a = 0.0
+	_ui_root.add_child(embark)
+	embark.create_tween().tween_property(embark, "modulate:a", 1.0, 0.5).set_delay(0.4)
+	_intro_embark = embark
+	await _embarked
+	embark.queue_free()
 
-
-func _finish_intro() -> void:
-	if GameState.get_copies("major_00") == 0:
-		GameState.add_card("major_00")
-	if is_instance_valid(_intro_card):
-		var card := _intro_card
-		var t := create_tween()
-		t.tween_property(card, "scale", Vector3.ZERO, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-		t.tween_callback(card.queue_free)
+	# Put it away, open the Collection, scroll to the bottom, then a second later The Fool goes in.
+	_intro_sway = false
+	var away := create_tween()
+	away.tween_property(_intro_card, "position", held.origin + Vector3(0.02, -0.3, 0.05), 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	await away.finished
+	_intro_card.queue_free()
+	_intro_glow.queue_free()
+	_set_mode(Mode.COLLECTION)
+	await get_tree().create_timer(0.5).timeout
+	collection.scroll_to_row(collection.max_row())
+	await get_tree().create_timer(1.0).timeout
+	GameState.add_card("major_00")
+	collection.celebrate("major_00")
+	GameState.flags["fool_banner"] = true      # "Coin Flip unlocked" shows when you look back at the table
 	GameState.flags["intro_done"] = true
 	GameState.save_game()
-	_set_mode(Mode.TABLE)
-	hud.refresh_station()
+	mode = Mode.COLLECTION                      # control is yours
+
+
+var _intro_sway := false
+var _intro_glow: OmniLight3D
+var _intro_embark: Button
+
+
+func _intro_process(delta: float) -> void:
+	if _intro_sway and is_instance_valid(_intro_card):
+		var t := Time.get_ticks_msec() / 1000.0
+		_intro_card.rotation = Vector3(PI / 2.0 + sin(t * 0.9) * 0.05, sin(t * 0.6) * 0.08, sin(t * 0.7) * 0.02)
+		_intro_card.position.y = -0.005 + sin(t * 1.3) * 0.003
 
 
 # ------------------------------------------------------------------ win / lose
@@ -522,8 +565,9 @@ func _show_end(won: bool) -> void:
 	var title := UiKit.label("YOU ESCAPED" if won else "YOU BLED OUT", 36, UiKit.GOLD if won else UiKit.BAD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	v.add_child(UiKit.button("Start over", func():
-		GameState.delete_save_and_restart()
+	v.add_child(UiKit.button("Main menu", func():
+		GameState.playing = false
+		GameState.new_game()
 		get_tree().reload_current_scene()))
 	bubble.say_trigger("win" if won else "lose")
 
@@ -542,22 +586,19 @@ var _shots_dir := ""
 
 func _run_screenshot_test(dir: String) -> void:
 	_shots_dir = dir
-	GameState.saving_enabled = false
-	GameState.playing = true
-	GameState.new_game()
+	GameState._nosave_arg = true
 	DirAccess.make_dir_recursive_absolute(dir)
 	if _cmd_arg("intro") != "":
-		_play_intro()
-		await get_tree().create_timer(3.2).timeout
-		await _shot(dir, "0_intro_bubble")
-		bubble.advance(); bubble.advance(); bubble.advance(); bubble.advance(); bubble.advance(); bubble.advance()
-		await get_tree().create_timer(2.6).timeout
-		await _shot(dir, "0_intro_card")
-		_skip_intro()
-	else:
+		await _intro_test(dir)          # New Game: the opening, start to finish
+		GameState.debug = true          # then carry on with debug money for the rest of the checks
+		GameState.new_game()
 		GameState.flags["intro_done"] = true
 		GameState.flags["seen_shop"] = true
 		GameState.add_card("major_00")
+	else:
+		GameState.start_fresh(true)
+	GameState.playing = true
+	_set_mode(Mode.TABLE, true)
 	GameState.add_currency("cash", 500)
 	for id in ["2_hearts", "2_spades", "7_clubs", "q_cups", "a_wands", "major_09"]:
 		GameState.add_card(id)
@@ -726,7 +767,7 @@ func _coin_test(dir: String) -> void:
 				heads += 1
 		Engine.time_scale = 1.0
 		var v := st.coin_value()
-		var expect := heads * st.heads_profit() - n * v   # every flip costs the coin; heads pays winnings only
+		var expect := heads * st.heads_win() - n * v   # every flip costs the coin; heads pays the winnings + the coin back
 		print("COIN %d flips: heads %.1f%% (stat %.1f%%), cash %+.2f (expected %+.2f), value %.2f ratio %s time %.1fs" % [
 				n, 100.0 * heads / n, 100.0 * GameState.stat("coin_flip", "heads_chance"),
 				GameState.currencies.cash - start, expect, v, GameState.stat("coin_flip", "payout_ratio"),
@@ -752,6 +793,12 @@ func _automation_test(st: CoinFlipStation) -> void:
 	f0 = st.flips
 	await get_tree().create_timer(20.0).timeout  # flip_time 2s -> about 10 flips
 	print("AUTO 4 copies: %d flips in 20s off screen (flip time %.1fs)" % [st.flips - f0, GameState.stat("coin_flip", "flip_time")])
+	st.set_automation(false)
+	await get_tree().create_timer(2.5).timeout   # let a flip already in the air land
+	f0 = st.flips
+	await get_tree().create_timer(15.0).timeout
+	print("AUTO switched off: %d flips in 15s (expect 0)" % (st.flips - f0))
+	st.set_automation(true)
 	# arrive mid-flip: the flip restarts from the toss
 	while not (st.flipping and not st._landed and st._t > 0.3):
 		await get_tree().process_frame
@@ -830,6 +877,7 @@ func _dice_test(dir: String) -> void:
 
 ## Title, options, every display mode and the pause menu; prints the window state for each.
 func _run_ui_test(dir: String) -> void:
+	GameState._nosave_arg = true
 	GameState.saving_enabled = false
 	Settings._locked = true   # don't touch the real settings file
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -851,14 +899,55 @@ func _run_ui_test(dir: String) -> void:
 	print("PIXEL shrink ", view_container.stretch_shrink, " subviewport ", $ViewContainer/SubViewport.size)
 	Settings.set_option("pixel_size", 3)
 	(_ui_root.find_children("*", "OptionsMenu", true, false)[0] as OptionsMenu).closed.emit()
-	_title.play_pressed.emit()
+	_title.debug_pressed.emit()
 	await get_tree().create_timer(1.5).timeout
-	_skip_intro()
 	await get_tree().create_timer(1.0).timeout
 	_open_pause_menu()
 	await get_tree().create_timer(0.4).timeout
 	await _shot(dir, "ui_4_pause")
 	get_tree().quit()
+
+
+## New Game's opening, start to finish, with a shot at each beat.
+func _intro_test(dir: String) -> void:
+	GameState.start_fresh(false)
+	GameState.playing = true
+	print("NEW GAME cash %s blood %s cardboard %s, stations %d" % [GameState.get_currency("cash"),
+			GameState.get_currency("blood"), GameState.get_currency("cardboard"), world.stations.size()])
+	_play_intro()
+	await get_tree().create_timer(1.6).timeout
+	await _shot(dir, "0a_dark_empty_table")
+	while not bubble.is_talking():
+		await get_tree().process_frame
+	await get_tree().create_timer(1.8).timeout
+	await _shot(dir, "0b_he_arrives")
+	for i in 3:
+		bubble.advance()
+		await get_tree().create_timer(1.8).timeout
+	bubble.advance()                       # "So be it" -> he places The Fool
+	while not bubble.is_talking():
+		await get_tree().process_frame
+	await get_tree().create_timer(1.0).timeout
+	await _shot(dir, "0c_for_the_querent")
+	bubble.advance()
+	await get_tree().create_timer(1.2).timeout
+	await _shot(dir, "0d_the_fool_italic")
+	bubble.advance()
+	while not is_instance_valid(_intro_embark):
+		await get_tree().process_frame
+	await get_tree().create_timer(1.2).timeout
+	await _shot(dir, "0e_held_embark")
+	print("BEFORE EMBARK: owns Fool %s, stations %d" % [GameState.get_copies("major_00"), world.stations.size()])
+	_embarked.emit()
+	await get_tree().create_timer(1.3).timeout
+	await _shot(dir, "0f_collection_bottom")
+	await get_tree().create_timer(0.8).timeout
+	await _shot(dir, "0g_fool_added")
+	print("AFTER: owns Fool %s, row %d of %d, stations %d, mode %s" % [GameState.get_copies("major_00"),
+			collection._row_index, collection.max_row(), world.stations.size(), Mode.keys()[mode]])
+	_set_mode(Mode.TABLE)
+	await get_tree().create_timer(1.0).timeout
+	await _shot(dir, "0h_coin_on_table")
 
 
 func _fake_click() -> InputEventMouseButton:

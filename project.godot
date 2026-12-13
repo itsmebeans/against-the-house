@@ -31,7 +31,6 @@ window/stretch/aspect="expand"
 
 [editor]
 
-run/main_run_args="-- --nosave --skipintro"
 
 [physics]
 

@@ -67,7 +67,7 @@ If you change their sizes, keep `TRAY` / `TRACK` / `THUMB` in step with `collect
 
 Game-wide rule: a win pays only the winnings; the ante isn't returned.
 - A game gives the ante back only if `returns_ante` is 1 in Game Stats. Check it in code with `GameState.returns_ante(game)`.
-- 21 is the exception: `returns_ante` is 1, so wins and pushes give the wager back (normal Blackjack).
+- Exceptions (`returns_ante` 1): 21 (wins and pushes give the wager back) and Coin Flip (heads gives the coin back).
 
 ### Off-screen play
 
@@ -75,6 +75,12 @@ A station is `watched` only while you're at it, looking at the table. `main.gd` 
 - Unwatched games only simulate costs and results.
 - When you arrive mid-round, `_on_watched_changed(true)` restarts that round with its animation, so nothing looks missed.
 - Coin Flip runs each flip on a timer and works out the coin's pose from it, so it can run unseen.
+
+### Card tags on menus
+
+Anything a card drives shows that card's rank and suit (`UiKit.card_tag(card_id)`), e.g. "2" + Pentacles beside Coin Value.
+- The `ModifierPanel` rows, the Dice menu (6 of each suit, XX for the d20) and the station panel at the table.
+- In a station's `get_info()`, add the card id as a third item in a row: `["Coin", "...", "2_pentacles"]`. It shows once the card is owned.
 
 ### Locked Modifier rule
 
@@ -86,13 +92,15 @@ Every game shows the extras the player hasn't unlocked yet, with a padlock, so t
 
 ### Coin Flip
 
-- Click the mat to lean in; click the coin or press Space to flip. A flip costs the coin's value. Heads pays value x `payout_ratio` (winnings only); tails pays nothing.
+- Only on the table once you own The Fool (the end of the opening). Before that the table is empty.
+- Click the mat to lean in; click the coin or press Space to flip. A flip costs the coin's value. Heads pays value x `payout_ratio` plus the coin back; tails pays nothing.
 - Modifiers (Card Modifiers tab, `active` TRUE):
   - 2 of Hearts: `flip_time`, 3s down to 1s.
   - 2 of Pentacles: `coin_value`, $0.01 up to $1.00, and the coin skin.
-  - 2 of Spades: `payout_ratio`, 2:1 up to 10:1.
+  - 2 of Spades: `payout_ratio`, 1:1, then 3 / 5 / 7 / 10:1.
   - 2 of Clubs: `heads_chance`, 50% up to 60%.
   - 2 of Cups: `auto_interval` (automation), off / every 10s / 7s / 4s / no delay. Runs on any screen except the title.
+    The ON/OFF button on the Automation row in the close-up switches it (saved as the `coin_auto_off` flag).
 - Coin skins: `art/textures/coins/<penny|nickel|dime|quarter|dollar>.png`, from `tools/make_textures.py`. Heads is a bright field with a dark profile; tails is a dark field with a bright house and the value.
 - The close-up shows `ModifierPanel`: every active modifier for the game, with level pips, or a padlock if you don't own the card yet. Its `name` and `format` columns come from the Card Modifiers tab.
 - The screenshot test takes `--flips=N`: it flips N times and checks the money against the stats.
@@ -112,14 +120,28 @@ Every game shows the extras the player hasn't unlocked yet, with a padlock, so t
 - Options opens from the title screen, or from the Esc menu at the table.
 - `godot --path . -- --uitest=<folder>` screenshots the title, options and pause menu and switches through every display mode, without writing settings.
 
-### Test runs (no save)
+### New Game, Play (DEBUG) and test runs
+
+The title screen has:
+- **New Game**: deletes the save and starts fresh, as a player sees it. Plays the opening and starts with the Config tab's `start_*` values (10 Cash, 10 Blood).
+- **Play (DEBUG)**: no dialogue or cutscenes, The Fool straight away, the `debug_start_*` values. Never saves; "DEBUG - not saving" shows bottom-right.
+
+There's no Continue yet: every launch starts on the title with an empty table.
 
 Launch options, after `--`:
-- `--nosave`: starts a fresh game and never reads or writes the save. "TEST RUN - not saving" shows bottom-right. The debug panel's wipe button leaves the real save alone.
-- `--skipintro`: skips the intro and gives you The Fool straight away.
+- `--debug`: skips the title and goes straight into Play (DEBUG).
+- `--nosave`: never reads or writes the save, even from New Game.
 
-Pressing Play (F5) in the editor uses both, through Project Settings > Editor > Run > Main Run Args (`-- --nosave --skipintro`).
-To test real saving from the editor, clear that field. Exported builds never get these options.
+Pressing Play (F5) in the editor opens the title screen. To skip it, put `-- --debug` in Project Settings > Editor > Run > Main Run Args.
+
+### Opening (New Game)
+
+`_play_intro()` in `main.gd`. The player can only advance his lines and press Embark.
+- After 2s he walks out of the dark (`Man.walk_in`) and says the **Dialogue** tab's `intro` lines.
+- He places The Fool, then says the `intro_card` lines. `<i>...</i>` in a line is italics.
+- You pick the card up (it's lit by a small light while you hold it), and **Embark** appears.
+- Embark: the card goes away, the Collection opens and scrolls to the bottom, and 1s later The Fool is added. Coin Flip appears on the table.
+- `--shots=<folder> --intro=1` plays it through and screenshots each beat.
 
 ### Screenshot test
 

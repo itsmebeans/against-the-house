@@ -2,7 +2,8 @@ class_name TitleScreen
 extends Control
 ## Title screen, drawn over the 3D room (the man waits behind it).
 
-signal play_pressed
+signal new_game_pressed
+signal debug_pressed
 signal options_pressed
 signal quit_pressed
 
@@ -39,7 +40,8 @@ func _ready() -> void:
 	_buttons = VBoxContainer.new()
 	_buttons.add_theme_constant_override("separation", 10)
 	v.add_child(_buttons)
-	_add("Play", func(): play_pressed.emit())
+	_add("New Game", func(): new_game_pressed.emit())
+	_add("Play (DEBUG)", func(): debug_pressed.emit())
 	_add("Options", func(): options_pressed.emit())
 	_add("Quit", func(): quit_pressed.emit())
 
@@ -72,5 +74,5 @@ void fragment() {
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("action") and _column.visible:
-		play_pressed.emit()
+		new_game_pressed.emit()
 		get_viewport().set_input_as_handled()

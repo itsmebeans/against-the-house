@@ -98,13 +98,15 @@ func _row(kind: String) -> HBoxContainer:
 	row.add_theme_constant_override("separation", 6)
 	# Suit icon - or "?" while you own none of that suit's dice (Locked Modifier rule).
 	var known := available(kind) > 0
-	var suit_icon: TextureRect
+	# Known rows show the card that gives the dice: "6" + suit, or "XX" + Judgement for the d20.
+	var suit_icon: Control
 	if not known:
 		suit_icon = UiKit.icon(UiKit.UNKNOWN_ICON, 22, UiKit.DIM)
 	elif kind == "d20":
-		suit_icon = UiKit.icon(Data.card_icon("major_20"), 22, Data.DICE_COLORS.d20[1])
+		suit_icon = UiKit.card_tag("major_20", 22, Data.DICE_COLORS.d20[1])
 	else:
-		suit_icon = UiKit.icon(load("res://art/icons/suits/%s.png" % kind), 22, Data.SUIT_COLORS[kind].lightened(0.25))
+		suit_icon = UiKit.card_tag("6_" + kind, 22, Data.SUIT_COLORS[kind].lightened(0.25))
+	suit_icon.custom_minimum_size.x = 44
 	row.add_child(suit_icon)
 	var name_l := UiKit.label(("Major (d20)" if kind == "d20" else kind.capitalize()) if known else "???", 15,
 			UiKit.INK if known else UiKit.DIM)

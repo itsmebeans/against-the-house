@@ -59,6 +59,28 @@ static func button_style(bg: Color) -> StyleBoxFlat:
 	return s
 
 
+## A card's rank and suit, e.g. "2" + the Pentacles icon, so a menu shows which card drives a value.
+## Major Arcana use their numeral and their own icon ("XX" + Judgement).
+static func card_tag(card_id: String, px := 20, color := Color(-1, 0, 0)) -> HBoxContainer:
+	var c := Data.card(card_id)
+	var suit := str(c.get("suit", "major"))
+	var tint := Data.suit_color(suit).lightened(0.3) if color.r < 0.0 else color
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 1)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rank := str(c.get("rank", "")).to_upper()
+	if c.get("type") == "major":
+		rank = CardView._roman(int(rank)) if int(rank) > 0 else "0"
+	var r := label(rank, roundi(px * 0.8), tint)
+	r.add_theme_constant_override("outline_size", 3)
+	r.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.02))
+	h.add_child(r)
+	var ic := icon(Data.card_icon(card_id), px, tint)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ic)
+	return h
+
+
 static func label(text: String, size := 18, color := INK) -> Label:
 	var l := Label.new()
 	l.text = text

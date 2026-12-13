@@ -120,6 +120,23 @@ func _add_row(icon: TextureRect, ids: Array) -> void:
 
 
 # ------------------------------------------------------------------ row-locked scrolling
+func scroll_to_row(i: int) -> void:
+	_set_row(i)
+
+
+## A card just added by the story (The Fool in the opening): a bigger pop and a glint.
+func celebrate(id: String) -> void:
+	var v: CardView = _views.get(id)
+	if v == null:
+		return
+	v.pivot_offset = v.size * 0.5
+	v.modulate = Color(2.2, 2.0, 1.5)
+	var t := v.create_tween()
+	t.tween_property(v, "scale", Vector2(1.18, 1.18), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(v, "modulate", Color.WHITE, 0.9)
+	t.tween_property(v, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_SINE)
+
+
 func max_row() -> int:
 	return maxi(0, _row_count - VISIBLE_ROWS)
 

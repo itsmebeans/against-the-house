@@ -1,8 +1,8 @@
 class_name CoinFlipStation
 extends Station
 ## Coin Flip. Click the table to lean in; click the coin (or Space) to flip.
-## A flip costs the coin's value. Heads pays value x payout_ratio (winnings only - the coin is not returned
-## unless returns_ante is 1); tails pays nothing.
+## A flip costs the coin's value. Heads pays value x payout_ratio plus the coin back (returns_ante is 1 for
+## Coin Flip); tails pays nothing. Only on the table once you own The Fool.
 ## Card modifiers (Card Modifiers tab): 2 of Hearts = flip_time, 2 of Pentacles = coin_value (+ coin skin),
 ## 2 of Spades = payout_ratio, 2 of Clubs = heads_chance, 2 of Cups = auto_interval (automation, any screen).
 ## Each flip runs on a timer (_t). The coin is only animated while the station is watched; off screen the
@@ -81,7 +81,7 @@ func _process(delta: float) -> void:
 ## A tiny interval (4 copies) means "as soon as the last flip ends".
 func _automation(delta: float) -> void:
 	var interval := GameState.stat(GAME, "auto_interval")
-	if interval <= 0.0 or not GameState.playing or GameState.ended:
+	if interval <= 0.0 or not automation_on() or not GameState.playing or GameState.ended:
 		_auto_timer = 0.0
 		return
 	_auto_timer += delta
@@ -148,16 +148,34 @@ func focus_view() -> Dictionary:
 
 
 func make_focus_ui() -> Control:
-	return ModifierPanel.new(GAME)
+	var p := ModifierPanel.new(GAME)
+	p.toggles["auto_interval"] = [automation_on, set_automation]
+	return p
+
+
+## The player can switch 2 of Cups automation off and on (saved with the game).
+func automation_on() -> bool:
+	return not GameState.flags.get("coin_auto_off", false)
+
+
+func set_automation(on: bool) -> void:
+	GameState.flags["coin_auto_off"] = not on
+	_auto_timer = 0.0
+	info_changed.emit()
 
 
 func coin_value() -> float:
 	return GameState.stat(GAME, "coin_value")
 
 
-## What heads pays (winnings only; see returns_ante).
+## Winnings on heads (value x payout).
 func heads_profit() -> float:
 	return coin_value() * GameState.stat(GAME, "payout_ratio") * maxf(GameState.stat(GAME, "payout_mult"), 0.0)
+
+
+## Everything heads pays out: the winnings, plus the coin back (Coin Flip's returns_ante is 1).
+func heads_win() -> float:
+	return heads_profit() + (coin_value() if GameState.returns_ante(GAME) else 0.0)
 
 
 # ------------------------------------------------------------------ the flip
@@ -203,7 +221,7 @@ func _land() -> void:
 		coin.rotation.x = 0.0 if _heads else PI
 	if _heads:
 		last_result = "Heads"
-		var win := heads_profit() + (coin_value() if GameState.returns_ante(GAME) else 0.0)
+		var win := heads_win()
 		GameState.add_currency("cash", win)
 		if watched:
 			float_text("HEADS  +$" + _money(win), UiKit.GOLD, _text_pos(), 0.4)
@@ -231,14 +249,16 @@ static func _money(v: float) -> String:
 
 # ------------------------------------------------------------------ panel
 func get_info() -> Array:
+	# the third item is the card behind that value: the panel shows its rank and suit once it's owned
 	var rows := [
-		["Coin", "%s  ($%s)" % [SKINS[skin_index()][1], _money(coin_value())]],
-		["Heads pays", "%s:1  (+$%s)" % [Data.format_amount(GameState.stat(GAME, "payout_ratio")), _money(heads_profit())]],
-		["Heads chance", ModifierPanel.format_value(GameState.stat(GAME, "heads_chance"), "percent")],
-		["Flip time", ModifierPanel.format_value(GameState.stat(GAME, "flip_time"), "seconds")],
+		["Coin", "%s  ($%s)" % [SKINS[skin_index()][1], _money(coin_value())], "2_pentacles"],
+		["Heads pays", "%s:1  (+$%s)" % [Data.format_amount(GameState.stat(GAME, "payout_ratio")), _money(heads_win())], "2_spades"],
+		["Heads chance", ModifierPanel.format_value(GameState.stat(GAME, "heads_chance"), "percent"), "2_clubs"],
+		["Flip time", ModifierPanel.format_value(GameState.stat(GAME, "flip_time"), "seconds"), "2_hearts"],
 	]
 	if GameState.stat(GAME, "auto_interval") > 0.0:
-		rows.append(["Automation", ModifierPanel.format_value(GameState.stat(GAME, "auto_interval"), "auto")])
+		rows.append(["Automation", ModifierPanel.format_value(GameState.stat(GAME, "auto_interval"), "auto")
+				if automation_on() else "Off (switched off)", "2_cups"])
 	if last_result != "":
 		rows.append(["Last", last_result])
 	return rows

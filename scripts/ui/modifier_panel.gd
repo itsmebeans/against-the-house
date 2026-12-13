@@ -9,6 +9,9 @@ const PIP_ON := Color(1.0, 0.82, 0.32)
 const PIP_OFF := Color(0.3, 0.22, 0.14)
 
 var game := ""
+## stat -> [is_on: Callable, set_on: Callable(bool)]: an on/off switch on that row once its card is owned
+## (e.g. Coin Flip's Automation).
+var toggles: Dictionary = {}
 var _list: VBoxContainer
 
 
@@ -72,11 +75,10 @@ func _row(r: Dictionary) -> Control:
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	var c := Data.card(card_id)
-	if owned:
-		var suit := str(c.get("suit", "major"))
-		row.add_child(UiKit.icon(Data.card_icon(card_id), 20, Data.suit_color(suit).lightened(0.3)))
-	else:
-		row.add_child(UiKit.lock_overlay(20))
+	# which card drives this row: its rank and suit ("2" + Pentacles); a padlock while it's locked
+	var tag: Control = UiKit.card_tag(card_id, 20) if owned else UiKit.lock_overlay(20)
+	tag.custom_minimum_size.x = 38
+	row.add_child(tag)
 	var name_l := UiKit.label(str(r.get("name", r.stat)), 16, UiKit.INK if owned else UiKit.DIM)
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_l)
@@ -95,6 +97,19 @@ func _row(r: Dictionary) -> Control:
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pips.add_child(p)
 	row.add_child(pips)
+	var stat_name := str(r.stat)
+	if owned and toggles.has(stat_name):
+		var on: bool = toggles[stat_name][0].call()
+		var b := UiKit.button("ON" if on else "OFF", func():
+			toggles[stat_name][1].call(not on)
+			_rebuild(), 13)
+		b.custom_minimum_size = Vector2(44, 0)
+		b.add_theme_color_override("font_color", UiKit.GOLD if on else UiKit.DIM)
+		b.tooltip_text = "Switch %s on or off" % str(r.get("name", stat_name))
+		row.add_child(b)
+		if not on:
+			val.text = "Off"
+			val.add_theme_color_override("font_color", UiKit.DIM)
 	# tooltip: what the next copy does (locked rows stay a mystery)
 	if owned:
 		var tip := "%s - level %d/%d" % [str(c.get("name", card_id)), copies, maxc]

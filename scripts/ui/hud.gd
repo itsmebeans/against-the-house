@@ -165,7 +165,15 @@ func refresh_station() -> void:
 	var rows := s.get_info()
 	_station_rows.columns = 2
 	for row in rows:
-		_station_rows.add_child(UiKit.label(str(row[0]), 15, UiKit.DIM))
+		# optional third item: the card behind this value -> its rank and suit before the name, once owned
+		if row.size() > 2 and GameState.get_copies(str(row[2])) > 0:
+			var h := HBoxContainer.new()
+			h.add_theme_constant_override("separation", 6)
+			h.add_child(UiKit.card_tag(str(row[2]), 15))
+			h.add_child(UiKit.label(str(row[0]), 15, UiKit.DIM))
+			_station_rows.add_child(h)
+		else:
+			_station_rows.add_child(UiKit.label(str(row[0]), 15, UiKit.DIM))
 		_station_rows.add_child(UiKit.label(str(row[1]), 17))
 	_station_hint.text = s.focus_hint() if s.focused else s.action_hint()
 	_station_hint.visible = _station_hint.text != ""

@@ -8,7 +8,7 @@ signal finished
 ## Returns the screen position the bubble should point at (set by main.gd).
 var anchor_func: Callable
 var _lines: Array = []
-var _label: Label
+var _label: RichTextLabel
 var _more: Label
 var _typing: Tween
 
@@ -22,9 +22,18 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(320, 0)
 	var v := VBoxContainer.new()
 	add_child(v)
-	_label = UiKit.label("", 19, Color(0.1, 0.07, 0.05))
+	# rich text so lines can use <i>italics</i> (written that way in the Dialogue tab)
+	_label = RichTextLabel.new()
+	_label.bbcode_enabled = true
+	_label.fit_content = true
+	_label.scroll_active = false
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_label.custom_minimum_size = Vector2(300, 0)
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.add_theme_color_override("default_color", Color(0.1, 0.07, 0.05))
+	_label.add_theme_font_size_override("normal_font_size", 19)
+	_label.add_theme_font_size_override("italics_font_size", 19)
+
 	v.add_child(_label)
 	_more = UiKit.label("click to continue", 12, Color(0.4, 0.3, 0.25))
 	_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -48,6 +57,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 
 func say(lines: Array) -> void:
+	if GameState.debug:   # Play (DEBUG): no dialogue
+		finished.emit.call_deferred()
+		return
 	_lines = lines.duplicate()
 	visible = true
 	_next()
@@ -74,7 +86,13 @@ func _next() -> void:
 		visible = false
 		finished.emit()
 		return
-	_label.text = str(_lines.pop_front())
+	if not _label.has_theme_font_override("italics_font"):
+		# a slanted copy of the font the bubble actually uses (only known once it's in the tree)
+		var italic := FontVariation.new()
+		italic.base_font = _label.get_theme_font("normal_font")
+		italic.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.24, 1), Vector2.ZERO)
+		_label.add_theme_font_override("italics_font", italic)
+	_label.text = str(_lines.pop_front()).replace("<i>", "[i]").replace("</i>", "[/i]")
 	_label.visible_ratio = 0.0
 	_typing = create_tween()
-	_typing.tween_property(_label, "visible_ratio", 1.0, clampf(_label.text.length() * 0.025, 0.15, 1.6))
+	_typing.tween_property(_label, "visible_ratio", 1.0, clampf(_label.get_parsed_text().length() * 0.035, 0.15, 1.6))
