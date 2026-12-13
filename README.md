@@ -209,7 +209,12 @@ It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that pr
 
 ### Dice
 
-- Click the station (or Space) to lean in. In the close-up, clicking the tray (or Choose Dice) opens the Choose Dice menu; Space / Roll rolls (with nothing chosen, Space opens the menu). The menu never opens from the table, so leaning in to switch to Bones doesn't bring it up.
+- Click the station (or Space) to lean in. Every die you own is laid out in the tray: rows of 8 in suit order (Hearts, Spades, Diamonds, Clubs, then Cups, Swords, Pentacles, Wands), the d20 last.
+- Click a die to choose it or put it back: chosen dice sit on a gold plate, as in Bones. The choice is saved (`dice_selection` flag, counts per suit).
+- The Roll button (bottom middle, or Space) shows what the roll costs. Pressing it drops the unchosen dice into your pocket (off the bottom of the screen) and tosses the chosen ones.
+- When they've stopped and paid out, the button reads Reset. Rolled dice glide back to their places in one smooth hop; the others come back up out of your pocket and settle.
+- `DiceMenu` is no longer shown; its static helpers (`available`, `ante_for`, `KINDS`) are still used.
+- Test: `godot --path . -- --dicetest=<folder> [--rolls=N]` (Play (DEBUG) with every die). It checks the cost on the button against what's spent and the payout on every roll.
 - Every dice tray's frame uses `tray_wood.png`, a darker brown than the table so it stands out.
 - Dice per suit = copies of that suit's 6 (max 4); the d20 comes with Judgement. The station unlocks with your first 6 (`rank:6` in the Games tab).
 - Ante: `ante_basic` cash per basic die, `ante_minor` of the matching resource per Minor die (Cups = glass, Swords = steel, Pentacles = blood, Wands = karma), `ante_d20` for the d20. Payout = total x `payout_mult`.

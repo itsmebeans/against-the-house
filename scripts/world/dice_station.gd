@@ -1,9 +1,12 @@
 class_name DiceStation
 extends Station
-## Dice, base version. Click the station to lean in (top-down view of the tray). In the close-up, click the
-## tray to choose dice (menu), Space / Roll to roll. The menu only ever opens from inside the close-up, so
-## leaning in to get to a variant (Bones) never brings it up.
-## Dice fly in from the right, physics decides the result, payout = total x payout_mult in cash.
+## Dice, base version. Click the station to lean in (top-down view of the tray).
+## Every die you own sits in the tray, laid out in rows in suit order (Hearts, Spades, Diamonds, Clubs, then
+## the Minor suits), the d20 last. Click a die to choose it or put it back - chosen dice are lifted onto a
+## gold plate (as in Bones). The Roll button at the bottom shows what the roll costs; pressing it puts the
+## dice you didn't choose back in your pocket (off the bottom of the screen) and tosses the chosen ones.
+## Physics decides the result; payout = total x payout_mult in cash. Then the button reads Reset: rolled
+## dice glide back to their places in one motion, the rest come back out of your pocket.
 ## Ante per die: basic suits cost cash, Minor suits cost their resource (see Game Stats: dice).
 ##
 ## Game Variants (Games tab: variant_of = "dice", e.g. Bones) live in this station too. In the close-up,
@@ -21,7 +24,14 @@ const SETTLE_TIME := 0.4
 const MAX_ROLL_TIME := 9.0
 const MAX_NUDGES := 5
 
-var selection: Dictionary = {}
+enum Phase { SETUP, ROLLING, RESULT, RESETTING }
+
+const COLS := 8                # dice per row in the layout
+const STEP := 0.085            # spacing between dice in the layout
+const POCKET := Vector3(0, 0.25, 0.8)   # where unused dice go: off the bottom of the close-up view
+const LIFT := 0.012            # a chosen die sits this much higher, on its plate
+
+var phase := Phase.SETUP
 var rolling := false
 var last_total := -1
 var last_values: Array = []
@@ -37,12 +47,14 @@ var _base: Node3D              # the Dice game's tray, colliders and dice (flies
 var bones: BonesGame
 var _switching := false
 var _ui: Control               # the close-up UI holder (arrows + the variant's own panel)
+var _slots: Array = []         # [{kind, die, plate, home: Vector3, home_rot: Vector3, on: bool, rolled: bool}]
+var _layout_dirty := false     # dice were added mid-roll: lay out again on Reset
+var _roll_button: Button
 const FLY := 1.4               # how far things fly to leave the close-up view
 
 
 func _ready() -> void:
 	game_id = GAME
-	selection = GameState.flags.get("dice_selection", {}).duplicate()
 	_base = Node3D.new()
 	_base.name = "DiceGame"
 	add_child(_base)
@@ -50,8 +62,16 @@ func _ready() -> void:
 	_tray.position = TRAY_POS
 	_base.add_child(_tray)
 	_build_colliders()
-	Props.add_click_box(_tray, Vector3(TRAY_W + 0.06, 0.1, TRAY_D + 0.06), Vector3(0, 0.05, 0))
-	GameState.card_changed.connect(func(_id, _c): info_changed.emit())
+	# low, so the dice's own click boxes (taller) are hit first in the close-up
+	Props.add_click_box(_tray, Vector3(TRAY_W + 0.06, 0.04, TRAY_D + 0.06), Vector3(0, 0.02, 0))
+	_layout()
+	GameState.card_changed.connect(func(id, _c):
+		if str(id).begins_with("6_") or id == "major_20":
+			if phase == Phase.SETUP:
+				_layout()
+			else:
+				_layout_dirty = true
+		info_changed.emit())
 	_ensure_bones()
 	GameState.game_unlocked.connect(func(g):
 		if g == "bones":
@@ -106,14 +126,15 @@ func _park(n: Node3D, away: bool) -> void:
 ## dir +1 = the right arrow (next), -1 = left (previous).
 func switch_variant(dir: int) -> void:
 	var list := variants()
-	if list.size() < 2 or _switching or rolling or (bones and bones.rolling):
+	if list.size() < 2 or _switching or phase == Phase.ROLLING or phase == Phase.RESETTING or (bones and bones.rolling):
 		return
 	var next: String = list[(list.find(variant) + dir + list.size()) % list.size()]
 	var old_root := _root_of(variant)
 	var new_root := _root_of(next)
 	_switching = true
 	if variant == "dice":
-		_clear_dice()
+		if phase == Phase.RESULT:
+			_reset(false)   # leave the tray laid out again
 	elif bones:
 		bones.tidy()
 	variant = next
@@ -174,23 +195,59 @@ func _build_ui() -> void:
 		_ui.add_child(_dice_panel())
 
 
-## The Dice close-up panel: Choose Dice and Roll.
+## The Roll button, bottom middle: "Roll" and what it costs; "Reset" once the dice have paid out.
 func _dice_panel() -> Control:
-	var p := PanelContainer.new()
-	UiKit.anchor(p, 1.0, 1.0, Vector2(-16, -16), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	p.add_child(v)
-	v.add_child(UiKit.label("DICE", 24, UiKit.GOLD))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	v.add_child(row)
-	row.add_child(UiKit.button("Choose Dice", open_menu, 18))
-	row.add_child(UiKit.button("Roll  [Space]", roll, 18))
-	return p
+	_roll_button = Button.new()
+	_roll_button.custom_minimum_size = Vector2(240, 64)
+	UiKit.anchor(_roll_button, 0.5, 1.0, Vector2(0, -24), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	_roll_button.pressed.connect(press_button)
+	_roll_button.focus_mode = Control.FOCUS_NONE
+	var h := HBoxContainer.new()
+	h.name = "Content"
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 6)
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_roll_button.add_child(h)
+	_refresh_button()
+	return _roll_button
 
 
-## Floor and walls. The right wall is low while dice fly in over it, then a tall gate closes it.
+func _refresh_button() -> void:
+	if not is_instance_valid(_roll_button):
+		return
+	var h: HBoxContainer = _roll_button.get_node("Content")
+	for c in h.get_children():
+		c.queue_free()
+	match phase:
+		Phase.SETUP:
+			var cost := DiceMenu.ante_for(selection_counts())
+			h.add_child(UiKit.label("Roll", 26, UiKit.GOLD))
+			for c in cost:
+				h.add_child(UiKit.icon(Data.currency_icon(c[0]), 22, UiKit.currency_tint(c[0])))
+				h.add_child(UiKit.label(Data.format_amount(c[1]), 22))
+			_roll_button.disabled = cost.is_empty() or GameState.ended
+		Phase.ROLLING:
+			h.add_child(UiKit.label("Rolling...", 24, UiKit.DIM))
+			_roll_button.disabled = true
+		Phase.RESULT:
+			h.add_child(UiKit.label("Reset", 26, UiKit.GOLD))
+			_roll_button.disabled = false
+		Phase.RESETTING:
+			h.add_child(UiKit.label("Reset", 26, UiKit.DIM))
+			_roll_button.disabled = true
+
+
+## Roll in the layout, Reset after a roll (Space does the same).
+func press_button() -> void:
+	match phase:
+		Phase.SETUP:
+			roll()
+		Phase.RESULT:
+			_reset(true)
+
+
+## Floor and walls (all tall) and a ceiling: tossed dice never leave the tray.
 func _build_colliders() -> void:
 	var body := StaticBody3D.new()
 	body.position = TRAY_POS
@@ -207,8 +264,7 @@ func _build_colliders() -> void:
 	_add_box(body, Vector3(TRAY_W + 0.1, tall, 0.05), Vector3(0, tall / 2, -TRAY_D / 2 - 0.025))  # far
 	_add_box(body, Vector3(TRAY_W + 0.1, tall, 0.05), Vector3(0, tall / 2, TRAY_D / 2 + 0.025))   # near
 	_add_box(body, Vector3(0.05, TRAY_H, TRAY_D + 0.1), Vector3(TRAY_W / 2 + 0.025, TRAY_H / 2, 0))  # right, low
-	_gate = _add_box(body, Vector3(0.05, tall, TRAY_D + 0.1), Vector3(TRAY_W / 2 + 0.025, tall / 2, 0))
-	_gate.disabled = true
+	_gate = _add_box(body, Vector3(0.05, tall, TRAY_D + 0.1), Vector3(TRAY_W / 2 + 0.025, tall / 2, 0))   # right, tall
 	# a ceiling, so a wild bounce can never leave the tray
 	_add_box(body, Vector3(TRAY_W + 0.4, 0.04, TRAY_D + 0.4), Vector3(0, tall, 0))
 
@@ -231,10 +287,15 @@ func on_clicked(collider: Node) -> void:
 		else:
 			enter_focus()
 		return
-	if focused:
-		open_menu()        # the Choose Dice menu: only from the tray, in the close-up
-	else:
+	if not focused:
 		enter_focus()
+		return
+	var n: Node = collider
+	while n and n != self:
+		if n.has_meta("slot"):
+			toggle(int(n.get_meta("slot")))
+			return
+		n = n.get_parent()
 
 
 func on_action() -> void:
@@ -243,25 +304,9 @@ func on_action() -> void:
 			enter_focus()   # in the close-up, only clicking the tray rolls
 		return
 	if focused:
-		if DiceMenu.count(_usable_selection()) == 0 and not rolling:
-			open_menu()    # nothing chosen yet: choose first
-		else:
-			roll()
+		press_button()
 	else:
 		enter_focus()
-
-
-func open_menu() -> void:
-	var menu := DiceMenu.new(selection)
-	menu.confirmed.connect(func(sel: Dictionary):
-		selection = sel
-		GameState.flags["dice_selection"] = sel
-		menu.queue_free()
-		info_changed.emit()
-		if not focused:
-			enter_focus())
-	menu.cancelled.connect(menu.queue_free)
-	ui_opened.emit(menu)
 
 
 func focus_input(ev: InputEvent) -> bool:
@@ -272,7 +317,7 @@ func focus_input(ev: InputEvent) -> bool:
 
 
 func can_leave_focus() -> bool:
-	return not _switching and not rolling and not (bones and bones.rolling)
+	return not _switching and phase != Phase.ROLLING and phase != Phase.RESETTING and not (bones and bones.rolling)
 
 
 func focus_view() -> Dictionary:
@@ -287,8 +332,8 @@ func focus_hint() -> String:
 	if variant == "bones":
 		return ""   # Bones has no panel
 	if variants().size() > 1:
-		return "Click the tray to choose dice  -  Space: roll  -  < >: switch game  -  Esc: step back"
-	return "Click the tray to choose dice  -  Space: roll  -  Esc: step back"
+		return "Click dice to choose them  -  Roll / Reset (Space)  -  < >: switch game  -  Esc: step back"
+	return "Click dice to choose them  -  Roll / Reset (Space)  -  Esc: step back"
 
 
 func action_hint() -> String:
@@ -297,50 +342,200 @@ func action_hint() -> String:
 	return "Click the tray or press Space to lean in"
 
 
-# ------------------------------------------------------------------ rolling
-func roll() -> void:
-	if rolling or GameState.ended:
+# ------------------------------------------------------------------ the layout
+## Every die you own, in the order they're laid out: suits in DiceMenu.KINDS order, then the d20.
+static func owned_kinds() -> Array:
+	var out: Array = []
+	for k in DiceMenu.KINDS:
+		for i in DiceMenu.available(k):
+			out.append(k)
+	if DiceMenu.available("d20") > 0:
+		out.append("d20")
+	return out
+
+
+## Resting height of a die's centre above the tray floor.
+static func _rest_half(kind: String) -> float:
+	return 0.0255 if kind == "d20" else Die.D6_SIZE / 2
+
+
+## Builds the layout: rows of up to COLS dice, centred in the tray. Keeps who was chosen (saved as counts
+## per kind in the dice_selection flag).
+func _layout() -> void:
+	for sl in _slots:
+		sl.die.queue_free()
+		sl.plate.queue_free()
+	_slots = []
+	_dice.clear()
+	_clear_labels()
+	var kinds := owned_kinds()
+	var saved: Dictionary = GameState.flags.get("dice_selection", {})
+	var used := {}
+	var rows := ceili(kinds.size() / float(COLS))
+	for i in kinds.size():
+		var r := i / COLS
+		var in_row := mini(COLS, kinds.size() - r * COLS)
+		var c := i % COLS
+		var x := (c - (in_row - 1) / 2.0) * STEP
+		var z := (r - (rows - 1) / 2.0) * STEP
+		var k: String = kinds[i]
+		var home := TRAY_POS + Vector3(x, 0.01 + _rest_half(k), z)
+		var d := Die.create(k)
+		d.freeze = true
+		d.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		d.set_meta("slot", i)
+		_base.add_child(d)
+		var home_rot := Vector3(0, randf_range(-0.2, 0.2), 0)
+		if k == "d20":
+			home_rot = Die.face_up_rotation(20)
+		Props.add_click_box(d, Vector3(0.065, 0.075, 0.065))
+		var plate := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(0.068, 0.068)
+		plate.mesh = pm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(1.0, 0.8, 0.3)
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.7, 0.2)
+		m.emission_energy_multiplier = 0.6
+		plate.material_override = m
+		plate.position = Vector3(home.x, TRAY_POS.y + 0.0115, home.z)
+		_base.add_child(plate)
+		used[k] = int(used.get(k, 0)) + 1
+		var on: bool = used[k] <= int(saved.get(k, 0))
+		_slots.append({"kind": k, "die": d, "plate": plate, "home": home, "home_rot": home_rot, "on": on, "rolled": false})
+		_place_home(i)
+	_layout_dirty = false
+	_refresh_button()
+
+
+func _place_home(i: int) -> void:
+	var sl: Dictionary = _slots[i]
+	var d: Die = sl.die
+	d.freeze = true
+	d.position = sl.home + Vector3(0, LIFT if sl.on else 0.0, 0)
+	d.rotation = sl.home_rot
+	sl.plate.visible = sl.on
+	d.visible = true
+
+
+## Click a die in the layout: choose it, or put it back.
+func toggle(i: int) -> void:
+	if phase != Phase.SETUP or i < 0 or i >= _slots.size():
 		return
-	var sel := _usable_selection()
-	if DiceMenu.count(sel) == 0:
-		float_text("No dice chosen", UiKit.BAD, _tray_top(0.25), 0.45)
+	_slots[i].on = not _slots[i].on
+	var d: Die = _slots[i].die
+	var t := create_tween()
+	t.tween_property(d, "position:y", _slots[i].home.y + (LIFT if _slots[i].on else 0.0), 0.12) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_slots[i].plate.visible = _slots[i].on
+	GameState.flags["dice_selection"] = selection_counts()
+	_refresh_button()
+	info_changed.emit()
+
+
+## {kind: number chosen} - what the roll costs is DiceMenu.ante_for(this).
+func selection_counts() -> Dictionary:
+	var out := {}
+	for sl in _slots:
+		if sl.on:
+			out[sl.kind] = int(out.get(sl.kind, 0)) + 1
+	return out
+
+
+func set_all_chosen(on: bool) -> void:
+	for i in _slots.size():
+		if _slots[i].on != on:
+			toggle(i)
+
+
+# ------------------------------------------------------------------ rolling
+## The chosen dice are tossed; the others go back in your pocket.
+func roll() -> void:
+	if phase != Phase.SETUP or GameState.ended:
+		return
+	var sel := selection_counts()
+	if sel.is_empty():
 		return
 	if not GameState.spend_all(DiceMenu.ante_for(sel)):
 		float_text("Can't cover the ante", UiKit.BAD, _tray_top(0.25), 0.45)
 		return
-	_clear_dice()
+	phase = Phase.ROLLING
 	rolling = true
 	_roll_t = 0.0
 	_still_t = 0.0
 	_nudges = 0
-	_gate.disabled = true
-	var kinds: Array = []
-	for k in sel:
-		for i in int(sel[k]):
-			kinds.append(k)
-	kinds.shuffle()
-	for i in kinds.size():
-		get_tree().create_timer(i * 0.05).timeout.connect(_throw.bind(kinds[i]))
-	get_tree().create_timer(kinds.size() * 0.05 + 0.45).timeout.connect(func(): _gate.disabled = false)
+	_dice.clear()
+	for sl in _slots:
+		sl.plate.visible = false
+		sl.rolled = sl.on
+		var d: Die = sl.die
+		if sl.on:
+			d.freeze = false
+			d.sleeping = false
+			d.linear_velocity = Vector3(randf_range(-1.6, 1.6), randf_range(1.2, 1.9), randf_range(-1.0, 1.0))
+			d.angular_velocity = Vector3(randf_range(-30, 30), randf_range(-30, 30), randf_range(-30, 30))
+			_dice.append(d)
+		else:
+			var t := create_tween()
+			t.tween_property(d, "position", Vector3(sl.home.x, 0, 0) + _pocket(), 0.35) \
+					.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			t.tween_callback(func(): d.visible = false)
+	_refresh_button()
 	info_changed.emit()
 
 
-## Selection limited to what's currently owned (copies can't drop, but data can change).
-func _usable_selection() -> Dictionary:
-	var out := {}
-	for k in selection:
-		out[k] = mini(int(selection[k]), DiceMenu.available(k))
-	return out
+## Your pocket: below the bottom edge of the close-up view.
+func _pocket() -> Vector3:
+	return Vector3(TRAY_POS.x, TABLE_Y, 0) + POCKET
 
 
-func _throw(kind: String) -> void:
-	var d := Die.create(kind)
-	d.position = TRAY_POS + Vector3(TRAY_W / 2 + randf_range(0.06, 0.16), randf_range(0.09, 0.16), randf_range(-0.15, 0.15))
-	d.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
-	d.linear_velocity = Vector3(randf_range(-2.4, -1.5), randf_range(0.1, 0.5), randf_range(-0.5, 0.5))
-	d.angular_velocity = Vector3(randf_range(-30, 30), randf_range(-30, 30), randf_range(-30, 30))
-	_base.add_child(d)
-	_dice.append(d)
+## Reset: rolled dice glide back to their places in one motion; the rest come out of your pocket.
+func _reset(animate: bool) -> void:
+	if phase != Phase.RESULT:
+		return
+	_clear_labels()
+	if _layout_dirty or not animate:
+		phase = Phase.SETUP
+		_layout()
+		return
+	phase = Phase.RESETTING
+	_refresh_button()
+	var longest := 0.0
+	for i in _slots.size():
+		var sl: Dictionary = _slots[i]
+		var d: Die = sl.die
+		var to: Vector3 = sl.home + Vector3(0, LIFT if sl.on else 0.0, 0)
+		var to_basis := Basis.from_euler(sl.home_rot)
+		if sl.rolled:
+			# from where it landed, in one smooth hop
+			d.freeze = true
+			var from := d.global_transform
+			var to_t := Transform3D(to_basis, _base.global_transform * to)
+			var dur := 0.55
+			var t := create_tween()
+			t.tween_method(func(k: float):
+				var tr := from.interpolate_with(to_t, k)
+				tr.origin.y += sin(k * PI) * 0.06
+				d.global_transform = tr, 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			longest = maxf(longest, dur)
+		else:
+			# out of your pocket, up from the bottom of the screen, and settles
+			d.visible = true
+			d.position = Vector3(sl.home.x, 0, 0) + _pocket()
+			d.rotation = sl.home_rot + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
+			var delay := 0.04 * (i % COLS)
+			var t := create_tween().set_parallel(true)
+			t.tween_property(d, "position", to, 0.5).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_property(d, "rotation", sl.home_rot, 0.5).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			longest = maxf(longest, 0.5 + delay)
+		sl.rolled = false
+	await get_tree().create_timer(longest + 0.02).timeout
+	for i in _slots.size():
+		_place_home(i)
+	phase = Phase.SETUP
+	_refresh_button()
+	info_changed.emit()
 
 
 func _physics_process(delta: float) -> void:
@@ -374,6 +569,7 @@ func _finish() -> void:
 			_still_t = 0.0
 			return
 	rolling = false
+	phase = Phase.RESULT
 	last_values = []
 	var total := 0
 	for d in _dice:
@@ -385,6 +581,7 @@ func _finish() -> void:
 	var payout := total * GameState.stat(GAME, "payout_mult")
 	GameState.add_currency("cash", payout)
 	float_text("%d  ->  +$%s" % [total, Data.format_amount(payout)], UiKit.GOLD, TRAY_POS + Vector3(0, 0.2, -TRAY_D / 2 - 0.02), 0.5)
+	_refresh_button()
 	info_changed.emit()
 
 
@@ -403,12 +600,9 @@ func _label_die(d: Die, v: int) -> void:
 	_labels.append(l)
 
 
-func _clear_dice() -> void:
-	for d in _dice:
-		d.queue_free()
+func _clear_labels() -> void:
 	for l in _labels:
 		l.queue_free()
-	_dice.clear()
 	_labels.clear()
 
 
@@ -420,7 +614,7 @@ func _tray_top(h: float) -> Vector3:
 func get_info() -> Array:
 	if variant == "bones" and bones:
 		return bones.get_info()
-	var sel := _usable_selection()
+	var sel := selection_counts()
 	var owned := 0
 	for k in DiceMenu.KINDS:
 		owned += DiceMenu.available(k)
@@ -436,5 +630,6 @@ func get_info() -> Array:
 	if rolling:
 		rows.append(["Rolling", "..."])
 	elif last_total >= 0:
-		rows.append(["Last roll", "%d  (%s)" % [last_total, ", ".join(last_values.map(func(v): return str(v)))]])
+		var vals := ", ".join(last_values.map(func(v): return str(v))) if last_values.size() <= 6 else "%d dice" % last_values.size()
+		rows.append(["Last roll", "%d  (%s)" % [last_total, vals]])
 	return rows

@@ -69,6 +69,14 @@ static func _faces_d20() -> Array:
 	return _d20_faces
 
 
+## A d20 rotation (euler) that rests it with `value` on top.
+static func face_up_rotation(value: int) -> Vector3:
+	for f in _faces_d20():
+		if int(f[1]) == value:
+			return Basis(Quaternion((f[0] as Vector3).normalized(), Vector3.UP)).get_euler()
+	return Vector3.ZERO
+
+
 ## [value, how squarely it is facing up (1 = flat)].
 func read_top() -> Array:
 	var faces: Array = _faces_d20() if kind == "d20" else D6_FACES

@@ -48,6 +48,8 @@ func _ready() -> void:
 	var shots := _cmd_arg("shots")
 	if shots != "":
 		_run_screenshot_test(shots)
+	elif _cmd_arg("dicetest") != "":
+		_run_dice_test(_cmd_arg("dicetest"))
 	elif _cmd_arg("bonestest") != "":
 		_run_bones_test(_cmd_arg("bonestest"))
 	elif _cmd_arg("uitest") != "":
@@ -1027,51 +1029,109 @@ func _dice_test(dir: String) -> void:
 	var st: DiceStation = world.current_station()
 	var man_hit := world.pick(_to_viewport(_to_screen(world.man.global_position + Vector3(0, 1.3, 0))))
 	print("PICK man (dice station) -> ", man_hit.get("owner"))
-	st.on_action()                       # lean in: no menu
+	await _dice_flow(dir, st)
+	st.leave_focus()
 	await get_tree().create_timer(0.8).timeout
-	print("DICE lean in: focused %s, menu open %s" % [st.focused, _ui_root.get_children().any(func(c): return c is DiceMenu)])
-	st.on_clicked(null)                  # click the tray in the close-up: the menu
-	await get_tree().create_timer(0.3).timeout
-	var menu: DiceMenu = _ui_root.get_children().filter(func(c): return c is DiceMenu)[0]
-	menu._select_all()
-	await _shot(dir, "12_dice_menu")
-	var before := GameState.currencies.duplicate()
-	menu.confirmed.emit(menu.selection.duplicate())
+	await _shot(dir, "16_back_to_table")
+
+
+## The Dice game in the close-up: the layout, clicking dice, Roll (cost on the button), Reset.
+func _dice_flow(dir: String, st: DiceStation) -> void:
+	st.on_action()                       # lean in
 	await get_tree().create_timer(0.9).timeout
-	await _shot(dir, "13_tray_view")
-	var tray_hit := world.pick(_to_viewport(get_viewport().get_visible_rect().size / 2))
-	print("PICK tray -> ", tray_hit.get("owner"))
-	st.on_action()
-	await get_tree().create_timer(0.28).timeout
+	print("DICE lean in: focused %s, phase %s, dice laid out %d %s" % [st.focused, st.phase, st._slots.size(),
+			st._slots.map(func(sl): return sl.kind)])
+	st.set_all_chosen(false)
+	# a real click on the first die
+	var hit := world.pick(_to_viewport(_to_screen(st._slots[0].die.global_position)))
+	st.on_clicked(hit.collider)
+	print("DICE click on die 0 -> chosen %s" % st._slots[0].on)
+	st.set_all_chosen(true)
+	await get_tree().create_timer(0.3).timeout
+	await _shot(dir, "12_dice_layout")
+	var before := GameState.currencies.duplicate()
+	var cost := DiceMenu.ante_for(st.selection_counts())
+	st.press_button()                    # Roll
+	await get_tree().create_timer(0.3).timeout
 	await _shot(dir, "14_rolling")
 	var cash_after_ante: float = GameState.currencies.cash
 	while st.rolling:
 		await get_tree().create_timer(0.1).timeout
 	await get_tree().create_timer(0.5).timeout
-	await _shot(dir, "15_rolled")
+	await _shot(dir, "15_rolled_reset_button")
 	var tilts: Array = st._dice.map(func(d): return snappedf(d.read_top()[1], 0.01))
 	print("DICE values ", st.last_values, " total ", st.last_total, " flatness ", tilts)
-	print("DICE spent: cash %s glass %s karma %s ; paid %s" % [before.cash - cash_after_ante,
-			before.glass - GameState.currencies.glass, before.karma - GameState.currencies.karma,
-			GameState.currencies.cash - cash_after_ante])
+	print("DICE cost on the button %s ; spent: cash %s glass %s karma %s ; paid %s (total %d)" % [cost,
+			before.cash - cash_after_ante, before.glass - GameState.currencies.glass,
+			before.karma - GameState.currencies.karma, GameState.currencies.cash - cash_after_ante, st.last_total])
 	var escaped := st._dice.filter(func(d): return absf(d.position.x - DiceStation.TRAY_POS.x) > DiceStation.TRAY_W / 2 + 0.01 or absf(d.position.z - DiceStation.TRAY_POS.z) > DiceStation.TRAY_D / 2 + 0.01)
 	print("DICE outside tray: ", escaped.size())
+	st.press_button()                    # Reset
+	await get_tree().create_timer(0.3).timeout
+	await _shot(dir, "15b_resetting")
+	await get_tree().create_timer(0.6).timeout
+	var off := 0.0
+	for sl in st._slots:
+		off = maxf(off, sl.die.position.distance_to(sl.home + Vector3(0, DiceStation.LIFT if sl.on else 0.0, 0)))
+	print("DICE after reset: phase %s, furthest die from its place %.4f" % [st.phase, off])
+	# roll with only some chosen: the rest go to the pocket and come back out of it
+	st.set_all_chosen(false)
+	for k in [0, 2, 5]:
+		if k < st._slots.size():
+			st.toggle(k)
+	st.press_button()
+	await get_tree().create_timer(0.2).timeout
+	await _shot(dir, "15c_others_pocketed")
+	while st.rolling:
+		await get_tree().create_timer(0.1).timeout
+	await get_tree().create_timer(0.3).timeout
+	st.press_button()
+	await get_tree().create_timer(0.25).timeout
+	await _shot(dir, "15d_out_of_pocket")
+	await get_tree().create_timer(0.7).timeout
+	await _shot(dir, "15e_set_again")
 	# more rolls to check the face reading holds up
 	var all_vals: Array = []
 	var worst := 1.0
+	var bad_pay := 0
+	st.set_all_chosen(true)
 	for r in int(_cmd_arg("rolls") if _cmd_arg("rolls") != "" else "0"):
-		st.roll()
+		var c0: float = GameState.currencies.cash
+		var ante_cash := 0.0
+		for c in DiceMenu.ante_for(st.selection_counts()):
+			if c[0] == "cash":
+				ante_cash += c[1]
+		st.press_button()
 		while st.rolling:
 			await get_tree().create_timer(0.1).timeout
+		if not is_equal_approx(GameState.currencies.cash, c0 - ante_cash + st.last_total * GameState.stat("dice", "payout_mult")):
+			bad_pay += 1
 		all_vals.append_array(st.last_values)
 		for d in st._dice:
 			worst = minf(worst, d.read_top()[1])
+		st.press_button()
+		while st.phase != DiceStation.Phase.SETUP:
+			await get_tree().process_frame
 	if not all_vals.is_empty():
-		print("DICE extra rolls: %d values, worst flatness %.2f, mean %.2f" % [all_vals.size(), worst,
-				all_vals.reduce(func(a, b): return a + b, 0) / float(all_vals.size())])
-	st.leave_focus()
-	await get_tree().create_timer(0.8).timeout
-	await _shot(dir, "16_back_to_table")
+		print("DICE extra rolls: %d values, worst flatness %.2f, mean %.2f, payout mismatches %d" % [all_vals.size(), worst,
+				all_vals.reduce(func(a, b): return a + b, 0) / float(all_vals.size()), bad_pay])
+
+
+## Dice:  godot -- --dicetest=<folder> [--rolls=N]   (Play (DEBUG) start with every die, never saves)
+func _run_dice_test(dir: String) -> void:
+	GameState._nosave_arg = true
+	DirAccess.make_dir_recursive_absolute(dir)
+	_start_game(true)
+	GameState.saving_enabled = false
+	for k in DiceMenu.KINDS:
+		for i in 4:
+			GameState.add_card("6_" + k)
+	GameState.add_card("major_20")
+	await get_tree().create_timer(1.2).timeout
+	_jump_to(world.stations.find(world.stations.filter(func(s): return s is DiceStation)[0]))
+	await get_tree().create_timer(1.6).timeout
+	await _dice_flow(dir, world.current_station())
+	get_tree().quit()
 
 
 ## Title, options, every display mode and the pause menu; prints the window state for each.
@@ -1107,10 +1167,9 @@ func _run_bones_test(dir: String) -> void:
 	_toggle(Mode.SHOP)
 	await get_tree().create_timer(0.5).timeout
 	GameState.debug = true
-	st.selection = {"hearts": 1}
 	st.on_action()                       # lean in - no Choose Dice menu any more
 	await get_tree().create_timer(1.0).timeout
-	print("BONES lean in: focused %s, menu open %s" % [st.focused, _ui_root.get_children().any(func(c): return c is DiceMenu)])
+	print("BONES lean in: focused %s" % st.focused)
 	await _shot(dir, "b1_dice_focus_arrows")
 	st.switch_variant(1)
 	await get_tree().create_timer(0.22).timeout
