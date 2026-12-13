@@ -26,6 +26,15 @@ static func make_theme() -> Theme:
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_stylebox("panel", "TooltipPanel", panel_style())
 	t.set_color("font_color", "TooltipLabel", INK)
+	# drop-down lists (OptionButton) and toggles
+	t.set_stylebox("panel", "PopupMenu", panel_style(Color(0.09, 0.06, 0.045, 0.98)))
+	t.set_stylebox("hover", "PopupMenu", button_style(Color(0.3, 0.19, 0.1)))
+	t.set_color("font_color", "PopupMenu", INK)
+	t.set_color("font_hover_color", "PopupMenu", GOLD)
+	t.set_font_size("font_size", "PopupMenu", 17)
+	t.set_color("font_color", "CheckButton", INK)
+	t.set_color("font_hover_color", "CheckButton", GOLD)
+	t.set_color("font_pressed_color", "CheckButton", GOLD)
 	return t
 
 

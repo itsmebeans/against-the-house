@@ -3,7 +3,7 @@ extends Control
 ##
 ## Test mode (used for automated screenshots):  godot -- --shots=<folder>
 
-enum Mode { TABLE, SHOP, COLLECTION, CUTSCENE, ENDED, MENU, FOCUS }
+enum Mode { TABLE, SHOP, COLLECTION, CUTSCENE, ENDED, MENU, FOCUS, TITLE }
 
 const FOOL_TEX := preload("res://art/textures/card_fool.png")
 
@@ -23,11 +23,15 @@ var _ui_root: Control
 var _refresh_t := 0.0
 var _intro_skipped := false
 var _intro_card: Node3D
+var _title: TitleScreen
+var _menu: Control      # the Esc menu or the options panel, when open
 
 
 func _ready() -> void:
 	_register_inputs()
 	_build_ui()
+	view_container.stretch_shrink = Settings.pixel_size
+	Settings.changed.connect(func(): view_container.stretch_shrink = Settings.pixel_size)
 	world.moved_to_station.connect(func(_i): hud.refresh_station())
 	world.station_added.connect(_connect_station)
 	for s in world.stations:
@@ -46,7 +50,14 @@ func _ready() -> void:
 	var shots := _cmd_arg("shots")
 	if shots != "":
 		_run_screenshot_test(shots)
-	elif not GameState.flags.get("intro_done", false):
+	elif _cmd_arg("uitest") != "":
+		_run_ui_test(_cmd_arg("uitest"))
+	else:
+		_show_title()
+
+
+func _start_game() -> void:
+	if not GameState.flags.get("intro_done", false):
 		_play_intro()
 	else:
 		_set_mode(Mode.ENDED if GameState.ended else Mode.TABLE, true)
@@ -151,9 +162,9 @@ func _set_mode(m: Mode, instant := false) -> void:
 			world.set_view(World.View.SHOP, dur)
 		Mode.COLLECTION:
 			world.set_view(World.View.COLLECTION, dur)
-		Mode.CUTSCENE:
+		Mode.CUTSCENE, Mode.TITLE:
 			world.set_view(World.View.CUTSCENE, dur)
-	hud.visible = m != Mode.CUTSCENE
+	hud.visible = m != Mode.CUTSCENE and m != Mode.TITLE
 	hud.set_table_ui_visible(m == Mode.TABLE)
 	if m == Mode.FOCUS:
 		hud.set_focus_ui()
@@ -179,13 +190,83 @@ func _fade_control(c: Control, show: bool, dur: float) -> void:
 		c.visible = false
 
 
+# ------------------------------------------------------------------ title, menus
+func _show_title() -> void:
+	_set_mode(Mode.TITLE, true)
+	_title = TitleScreen.new()
+	_ui_root.add_child(_title)
+	_title.play_pressed.connect(func():
+		_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var t := _title.create_tween()
+		t.tween_property(_title, "modulate:a", 0.0, 0.4)
+		t.tween_callback(_title.queue_free)
+		_start_game())
+	_title.options_pressed.connect(func():
+		_title.set_menu_visible(false)
+		_open_options(func(): _title.set_menu_visible(true)))
+	_title.quit_pressed.connect(_quit)
+
+
+## Opens the options panel; after_close runs when it's dismissed.
+func _open_options(after_close: Callable) -> void:
+	var holder := CenterContainer.new()   # keeps the panel centred whatever the window does
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(holder)
+	var o := OptionsMenu.new()
+	holder.add_child(o)
+	o.closed.connect(func():
+		holder.queue_free()
+		after_close.call())
+
+
+## Esc at the table: Resume / Options / Main menu / Quit. The table keeps running behind it.
+func _open_pause_menu() -> void:
+	_set_mode(Mode.MENU)
+	var p := PanelContainer.new()
+	UiKit.anchor(p, 0.5, 0.5, Vector2.ZERO, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BOTH)
+	p.custom_minimum_size = Vector2(300, 0)
+	_ui_root.add_child(p)
+	_menu = p
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	var title := UiKit.label("PAUSED", 26, UiKit.GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	var close := func():
+		p.queue_free()
+		_set_mode(Mode.TABLE)
+	v.add_child(UiKit.button("Resume  [Esc]", close, 20))
+	v.add_child(UiKit.button("Options", func():
+		p.visible = false
+		_open_options(func(): p.visible = true), 20))
+	v.add_child(UiKit.button("Main menu", func():
+		GameState.save_game()
+		get_tree().reload_current_scene(), 20))
+	v.add_child(UiKit.button("Quit", _quit, 20))
+	p.set_meta("close", close)
+
+
+func _quit() -> void:
+	GameState.save_game()
+	get_tree().quit()
+
+
+func _input(ev: InputEvent) -> void:
+	# Esc closes the pause menu (only while the options panel isn't over it).
+	if is_instance_valid(_menu) and _menu.visible and ev.is_action_pressed("back"):
+		(_menu.get_meta("close") as Callable).call()
+		get_viewport().set_input_as_handled()
+
+
 # ------------------------------------------------------------------ input
 func _unhandled_input(ev: InputEvent) -> void:
 	if mode == Mode.CUTSCENE:
 		if ev.is_action_pressed("back"):
 			_skip_intro()
 		return
-	if mode == Mode.ENDED or mode == Mode.MENU or bubble.is_talking():
+	if mode == Mode.ENDED or mode == Mode.MENU or mode == Mode.TITLE or bubble.is_talking():
 		return
 	if mode == Mode.FOCUS:
 		_focus_input(ev)
@@ -202,6 +283,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		_set_mode(Mode.TABLE if mode == Mode.SHOP else Mode.COLLECTION)
 	elif ev.is_action_pressed("back") and mode != Mode.TABLE:
 		_set_mode(Mode.TABLE)
+	elif ev.is_action_pressed("back") and mode == Mode.TABLE and not world.moving:
+		_open_pause_menu()
 	elif ev.is_action_pressed("action") and mode == Mode.TABLE and not world.moving:
 		var s := world.current_station()
 		if s:
@@ -552,6 +635,39 @@ func _dice_test(dir: String) -> void:
 	st.leave_focus()
 	await get_tree().create_timer(0.8).timeout
 	await _shot(dir, "16_back_to_table")
+
+
+## Title, options, every display mode and the pause menu; prints the window state for each.
+func _run_ui_test(dir: String) -> void:
+	GameState.saving_enabled = false
+	Settings._locked = true   # don't touch the real settings file
+	DirAccess.make_dir_recursive_absolute(dir)
+	_show_title()
+	await get_tree().create_timer(1.2).timeout
+	await _shot(dir, "ui_1_title")
+	_title.options_pressed.emit()
+	await get_tree().create_timer(0.3).timeout
+	await _shot(dir, "ui_2_options")
+	for m in ["windowed", "fullscreen", "borderless"]:
+		Settings.set_option("display_mode", m)
+		await get_tree().create_timer(1.0).timeout
+		print("MODE %s -> window mode %d, size %s, borderless flag %s, screen %s" % [m, DisplayServer.window_get_mode(),
+				DisplayServer.window_get_size(), DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS),
+				DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())])
+	await _shot(dir, "ui_3_options_borderless")
+	Settings.set_option("pixel_size", 2)
+	await get_tree().create_timer(0.3).timeout
+	print("PIXEL shrink ", view_container.stretch_shrink, " subviewport ", $ViewContainer/SubViewport.size)
+	Settings.set_option("pixel_size", 3)
+	(_ui_root.find_children("*", "OptionsMenu", true, false)[0] as OptionsMenu).closed.emit()
+	_title.play_pressed.emit()
+	await get_tree().create_timer(1.5).timeout
+	_skip_intro()
+	await get_tree().create_timer(1.0).timeout
+	_open_pause_menu()
+	await get_tree().create_timer(0.4).timeout
+	await _shot(dir, "ui_4_pause")
+	get_tree().quit()
 
 
 func _shot(dir: String, name_: String) -> void:

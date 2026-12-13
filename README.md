@@ -57,6 +57,14 @@ The pixelated look comes from rendering 3D at 1/3 resolution (`stretch_shrink` o
 3. Add it to the `match` in `World.rebuild_stations()`.
 4. Card effects: add rows to **Card Modifiers** (L1–L4 per copies owned) and set `active` to TRUE.
 
+### Screen options
+
+- `scripts/autoload/settings.gd` keeps them in `user://settings.cfg`, separate from the save, so test runs remember them too.
+- Display modes: Borderless window (default; Godot's `FULLSCREEN`), Fullscreen (`EXCLUSIVE_FULLSCREEN`), Windowed.
+- Also: window size (Windowed only), monitor (shown with 2+ screens), VSync, frame limit, and pixel size (the game view's `stretch_shrink`: 2 / 3 / 4).
+- Options opens from the title screen, or from the Esc menu at the table.
+- `godot --path . -- --uitest=<folder>` screenshots the title, options and pause menu and switches through every display mode, without writing settings.
+
 ### Test runs (no save)
 
 Launch options, after `--`:
