@@ -1,8 +1,8 @@
 {
  "config": {
-  "start_cash": 10,
-  "start_blood": 10,
-  "start_karma": 0,
+  "start_cash": 10000,
+  "start_blood": 100,
+  "start_karma": 100,
   "win_cash": 1000000,
   "cardboard_card_cost": 5,
   "max_copies_basic": 4,
@@ -11,7 +11,10 @@
   "autosave_seconds": 15,
   "offline_earnings": false,
   "move_time": 0.55,
-  "station_spacing": 2.6
+  "station_spacing": 2.6,
+  "start_cardboard": 1000,
+  "start_glass": 100,
+  "start_steel": 100
  },
  "currencies": {
   "cash": {
@@ -126,9 +129,9 @@
    "rank": "6",
    "max_copies": 4,
    "linked_game": "dice",
-   "effect_summary": "",
+   "effect_summary": "Each copy = 1 Hearts die in the Dice game (max 4)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "7_hearts": {
    "id": "7_hearts",
@@ -282,9 +285,9 @@
    "rank": "6",
    "max_copies": 4,
    "linked_game": "dice",
-   "effect_summary": "",
+   "effect_summary": "Each copy = 1 Spades die in the Dice game (max 4)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "7_spades": {
    "id": "7_spades",
@@ -438,9 +441,9 @@
    "rank": "6",
    "max_copies": 4,
    "linked_game": "dice",
-   "effect_summary": "",
+   "effect_summary": "Each copy = 1 Diamonds die in the Dice game (max 4)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "7_diamonds": {
    "id": "7_diamonds",
@@ -594,9 +597,9 @@
    "rank": "6",
    "max_copies": 4,
    "linked_game": "dice",
-   "effect_summary": "",
+   "effect_summary": "Each copy = 1 Clubs die in the Dice game (max 4)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "7_clubs": {
    "id": "7_clubs",
@@ -750,9 +753,9 @@
    "rank": "6",
    "max_copies": 4,
    "linked_game": "dice",
-   "effect_summary": "",
+   "effect_summary": "Each copy = 1 Cups die in the Dice game (max 4)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "7_cups": {
    "id": "7_cups",
@@ -906,9 +909,9 @@
    "rank": "6",
    "max_copies": 4,
    "linked_game": "dice",
-   "effect_summary": "",
+   "effect_summary": "Each copy = 1 Swords die in the Dice game (max 4)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "7_swords": {
    "id": "7_swords",
@@ -1062,9 +1065,9 @@
    "rank": "6",
    "max_copies": 4,
    "linked_game": "dice",
-   "effect_summary": "",
+   "effect_summary": "Each copy = 1 Pentacles die in the Dice game (max 4)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "7_pentacles": {
    "id": "7_pentacles",
@@ -1218,9 +1221,9 @@
    "rank": "6",
    "max_copies": 4,
    "linked_game": "dice",
-   "effect_summary": "",
+   "effect_summary": "Each copy = 1 Wands die in the Dice game (max 4)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "7_wands": {
    "id": "7_wands",
@@ -1566,9 +1569,9 @@
    "rank": "20",
    "max_copies": 1,
    "linked_game": "",
-   "effect_summary": "",
-   "unlocks": "game:d20",
-   "status": "Planned"
+   "effect_summary": "Adds the d20 to the Dice game",
+   "unlocks": "die:d20",
+   "status": "Built"
   },
   "major_21": {
    "id": "major_21",
@@ -1597,10 +1600,10 @@
    "id": "dice",
    "name": "Dice",
    "order": 2,
-   "unlocked_by": "TBD",
-   "status": "Planned",
+   "unlocked_by": "rank:6",
+   "status": "Built",
    "variant_of": "",
-   "notes": "6s associated"
+   "notes": "Unlocks with your first 6. Dice per suit = copies of that suit's 6. d20 from Judgement."
   },
   "bones": {
    "id": "bones",
@@ -1624,10 +1627,10 @@
    "id": "d20",
    "name": "D20",
    "order": 5,
-   "unlocked_by": "major_20",
-   "status": "Planned",
+   "unlocked_by": "",
+   "status": "Built",
    "variant_of": "dice",
-   "notes": ""
+   "notes": "Not a station: the d20 is a die inside the Dice game (owning Judgement adds it)."
   },
   "slots": {
    "id": "slots",
@@ -1699,6 +1702,8 @@
    "name": "Basic Pack",
    "cost_currency": "cash",
    "cost": 25,
+   "cost2_currency": "",
+   "cost2": "",
    "slots": "basic;basic;basic",
    "unlocked_by": "",
    "order": 1,
@@ -1709,6 +1714,8 @@
    "name": "Hearts Pack",
    "cost_currency": "cash",
    "cost": 60,
+   "cost2_currency": "",
+   "cost2": "",
    "slots": "basic:hearts;basic;basic",
    "unlocked_by": "",
    "order": 2,
@@ -1719,6 +1726,8 @@
    "name": "Spades Pack",
    "cost_currency": "cash",
    "cost": 60,
+   "cost2_currency": "",
+   "cost2": "",
    "slots": "basic:spades;basic;basic",
    "unlocked_by": "",
    "order": 3,
@@ -1729,6 +1738,8 @@
    "name": "Diamonds Pack",
    "cost_currency": "cash",
    "cost": 60,
+   "cost2_currency": "",
+   "cost2": "",
    "slots": "basic:diamonds;basic;basic",
    "unlocked_by": "",
    "order": 4,
@@ -1739,6 +1750,8 @@
    "name": "Clubs Pack",
    "cost_currency": "cash",
    "cost": 60,
+   "cost2_currency": "",
+   "cost2": "",
    "slots": "basic:clubs;basic;basic",
    "unlocked_by": "",
    "order": 5,
@@ -1749,46 +1762,56 @@
    "name": "Cups Pack",
    "cost_currency": "cash",
    "cost": 150,
+   "cost2_currency": "glass",
+   "cost2": 5,
    "slots": "minor:cups;basic;basic",
    "unlocked_by": "major_03",
    "order": 6,
-   "notes": "1 guaranteed Cups"
+   "notes": "1 guaranteed Cups (costs cash + 5 of its Minor resource - placeholder)"
   },
   "minor_swords": {
    "id": "minor_swords",
    "name": "Swords Pack",
    "cost_currency": "cash",
    "cost": 150,
+   "cost2_currency": "steel",
+   "cost2": 5,
    "slots": "minor:swords;basic;basic",
    "unlocked_by": "major_11",
    "order": 7,
-   "notes": "1 guaranteed Swords"
+   "notes": "1 guaranteed Swords (costs cash + 5 of its Minor resource - placeholder)"
   },
   "minor_pentacles": {
    "id": "minor_pentacles",
    "name": "Pentacles Pack",
    "cost_currency": "cash",
    "cost": 150,
+   "cost2_currency": "blood",
+   "cost2": 5,
    "slots": "minor:pentacles;basic;basic",
    "unlocked_by": "major_15",
    "order": 8,
-   "notes": "1 guaranteed Pentacles"
+   "notes": "1 guaranteed Pentacles (costs cash + 5 of its Minor resource - placeholder)"
   },
   "minor_wands": {
    "id": "minor_wands",
    "name": "Wands Pack",
    "cost_currency": "cash",
    "cost": 150,
+   "cost2_currency": "karma",
+   "cost2": 5,
    "slots": "minor:wands;basic;basic",
    "unlocked_by": "major_01",
    "order": 9,
-   "notes": "1 guaranteed Wands"
+   "notes": "1 guaranteed Wands (costs cash + 5 of its Minor resource - placeholder)"
   },
   "major": {
    "id": "major",
    "name": "Major Arcana Pack",
    "cost_currency": "cash",
    "cost": 500,
+   "cost2_currency": "",
+   "cost2": "",
    "slots": "major;minor;minor|basic",
    "unlocked_by": "",
    "order": 10,
@@ -1947,6 +1970,30 @@
    "stat": "cheat_karma_cost",
    "value": 0,
    "notes": ""
+  },
+  {
+   "game": "dice",
+   "stat": "ante_basic",
+   "value": 3,
+   "notes": "Cash per basic-suit die rolled"
+  },
+  {
+   "game": "dice",
+   "stat": "ante_minor",
+   "value": 1,
+   "notes": "Minor resource per Minor die rolled (Cups=glass, Swords=steel, Pentacles=blood, Wands=karma)"
+  },
+  {
+   "game": "dice",
+   "stat": "ante_d20",
+   "value": 3,
+   "notes": "Cash for the d20 (placeholder)"
+  },
+  {
+   "game": "dice",
+   "stat": "payout_mult",
+   "value": 1,
+   "notes": "Payout = total of all dice x this, in cash"
   }
  ],
  "dialogue": [

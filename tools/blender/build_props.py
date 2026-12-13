@@ -5,6 +5,7 @@ Run (from the project root):
 Also saves art/blender/props.blend so the models can be edited by hand.
 Units: metres. Godot imports +Y up, so the table top is at y = 0.95.
 """
+import json
 import math
 import os
 
@@ -256,6 +257,94 @@ def build_man():
     return [ob]
 
 
+D6_SIZE = 0.045
+
+
+def build_d6():
+    """Six-sided die. Godot swaps the texture per suit (art/textures/dice/d6_<suit>.png).
+    Faces (Blender axes): +Z=1, -Z=6, +X=2, -X=5, -Y=3, +Y=4.
+    In Godot (Y up, Blender -Y -> +Z): +Y=1, -Y=6, +X=2, -X=5, +Z=3, -Z=4."""
+    mat = material("DiceFace", image="dice/d6_hearts.png", rough=0.5)
+    face_of = {(0, 0, 1): 1, (0, 0, -1): 6, (1, 0, 0): 2, (-1, 0, 0): 5, (0, -1, 0): 3, (0, 1, 0): 4}
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=D6_SIZE)
+    uv = bm.loops.layers.uv.verify()
+    bm.normal_update()
+    for f in bm.faces:
+        n = f.normal
+        key = tuple(int(round(c)) for c in n)
+        num = face_of[key]
+        col, row = (num - 1) % 3, (num - 1) // 3
+        v_axis = Vector((0, 0, 1)) if abs(n.z) < 0.5 else Vector((0, 1, 0)) * (1 if n.z > 0 else -1)
+        u_axis = v_axis.cross(n)
+        for l in f.loops:
+            p = l.vert.co
+            fu = p.dot(u_axis) / D6_SIZE + 0.5
+            fv = p.dot(v_axis) / D6_SIZE + 0.5
+            l[uv].uv = ((col + fu) / 3.0, 1.0 - (row + 1.0 - fv) / 2.0)
+    ob = new_obj("D6", bm, (mat,))
+    for p in ob.data.polygons:
+        p.use_smooth = False
+    return [ob]
+
+
+def build_d20():
+    """Twenty-sided die. Opposite faces add to 21. Writes art/models/d20_faces.json:
+    each face's outward normal in Godot coordinates and the number printed on it."""
+    mat = material("D20Face", image="dice/d20.png", rough=0.45)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.032)
+    bm.normal_update()
+    faces = list(bm.faces)
+    value = {}
+    k = 1
+    for f in faces:
+        if f in value:
+            continue
+        opp = min((g for g in faces if g not in value and g is not f), key=lambda g: g.normal.dot(f.normal))
+        value[f] = k
+        value[opp] = 21 - k
+        k += 1
+    uv = bm.loops.layers.uv.verify()
+    cell, W, H = 32, 160, 128
+    out = []
+    for f in faces:
+        n = value[f]
+        cx, cy = ((n - 1) % 5) * cell, ((n - 1) // 5) * cell
+        bl = ((cx + 1) / W, 1 - (cy + cell - 2) / H)
+        br = ((cx + cell - 2) / W, 1 - (cy + cell - 2) / H)
+        top = ((cx + cell / 2) / W, 1 - (cy + 1) / H)
+        for l, t in zip(f.loops, (bl, br, top)):   # loops run counter-clockwise seen from outside
+            l[uv].uv = t
+        nn = f.normal
+        out.append({"value": n, "normal": [round(nn.x, 5), round(nn.z, 5), round(-nn.y, 5)]})
+    with open(os.path.join(OUT, "d20_faces.json"), "w") as fh:
+        json.dump({"faces": out}, fh, indent=1)
+    ob = new_obj("D20", bm, (mat,))
+    for p in ob.data.polygons:
+        p.use_smooth = False
+    return [ob]
+
+
+TRAY_W, TRAY_D, TRAY_H, TRAY_T = 0.84, 0.5, 0.05, 0.025
+
+
+def build_tray():
+    """Dice tray: felt floor inside a wooden frame. Origin at the bottom centre.
+    Inner size TRAY_W x TRAY_D (Godot X x Z)."""
+    wood = material("TrayWood", image="wood_planks.png", rough=0.8)
+    felt = material("TrayFelt", image="felt.png", rough=1.0)
+    bm = bmesh.new()
+    box(bm, 0, 0, 0.005, TRAY_W, TRAY_D, 0.01, 1, uv_scale=3.0)
+    ow, od = TRAY_W + TRAY_T * 2, TRAY_D + TRAY_T * 2
+    for y in (-(TRAY_D + TRAY_T) / 2, (TRAY_D + TRAY_T) / 2):
+        box(bm, 0, y, TRAY_H / 2, ow, TRAY_T, TRAY_H, 0, uv_scale=1.5)
+    for x in (-(TRAY_W + TRAY_T) / 2, (TRAY_W + TRAY_T) / 2):
+        box(bm, x, 0, TRAY_H / 2, TRAY_T, TRAY_D, TRAY_H, 0, uv_scale=1.5)
+    ob = new_obj("DiceTray", bm, (wood, felt))
+    return [ob]
+
+
 def main():
     reset()
     os.makedirs(OUT, exist_ok=True)
@@ -266,6 +355,9 @@ def main():
         "card": build_card,
         "lamp": build_lamp,
         "man": build_man,
+        "d6": build_d6,
+        "d20": build_d20,
+        "dice_tray": build_tray,
     }
     x = 0.0
     for name, fn in builds.items():

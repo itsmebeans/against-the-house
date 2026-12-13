@@ -45,10 +45,7 @@ func _notification(what: int) -> void:
 func new_game() -> void:
 	currencies = {}
 	for id in Data.currencies:
-		currencies[id] = 0.0
-	currencies["cash"] = Data.cfg_f("start_cash", 10.0)
-	currencies["blood"] = Data.cfg_f("start_blood", 10.0)
-	currencies["karma"] = Data.cfg_f("start_karma", 0.0)
+		currencies[id] = Data.cfg_f("start_" + id, 0.0)   # Config tab: start_cash, start_glass, ...
 	copies = {}
 	discovered = {}
 	unlocked_games = []
@@ -99,8 +96,16 @@ func load_game() -> bool:
 			unlocked_packs.append(p)
 	flags = d.get("flags", {})
 	ended = bool(d.get("ended", false))
+	recheck_unlocks()
 	state_reset.emit()
 	return true
+
+
+## Re-applies unlocks for every owned card (after loading, or after the spreadsheet changes).
+func recheck_unlocks() -> void:
+	for id in copies:
+		if int(copies[id]) > 0 and Data.cards.has(id):
+			_apply_unlocks(id)
 
 
 func delete_save_and_restart() -> void:
@@ -181,8 +186,10 @@ func _apply_unlocks(card_id: String) -> void:
 			unlock_game(bits[1])
 		elif bits[0] == "pack":
 			unlock_pack(bits[1])
+	var rank := str(Data.card(card_id).get("rank", ""))
 	for gid in Data.games:
-		if str(Data.games[gid].get("unlocked_by", "")) == card_id:
+		var by := str(Data.games[gid].get("unlocked_by", ""))
+		if by == card_id or (by.begins_with("rank:") and by.substr(5) == rank):
 			unlock_game(gid)
 	for pid in Data.packs:
 		if str(Data.packs[pid].get("unlocked_by", "")) == card_id:
@@ -214,22 +221,42 @@ func stat(game: String, stat_name: String) -> float:
 
 
 # ------------------------------------------------------------------ packs
+## [[currency, amount], ...] - a pack can cost up to two currencies.
 func pack_cost(pack_id: String) -> Array:
 	var p: Dictionary = Data.packs[pack_id]
-	return [str(p.cost_currency), float(p.cost)]
+	var out := [[str(p.cost_currency), float(p.cost)]]
+	if str(p.get("cost2_currency", "")) != "" and float(p.get("cost2", 0)) > 0:
+		out.append([str(p.cost2_currency), float(p.cost2)])
+	return out
+
+
+func can_afford_all(costs: Array) -> bool:
+	var need := {}
+	for c in costs:
+		need[c[0]] = need.get(c[0], 0.0) + float(c[1])
+	for id in need:
+		if not can_afford(id, need[id]):
+			return false
+	return true
+
+
+func spend_all(costs: Array) -> bool:
+	if not can_afford_all(costs):
+		return false
+	for c in costs:
+		add_currency(c[0], -float(c[1]))
+	return true
 
 
 func can_buy_pack(pack_id: String) -> bool:
-	var c := pack_cost(pack_id)
-	return pack_id in unlocked_packs and can_afford(c[0], c[1])
+	return pack_id in unlocked_packs and can_afford_all(pack_cost(pack_id))
 
 
 ## Pays for a pack, rolls its cards and adds them to the collection. Returns the card ids.
 func buy_pack(pack_id: String) -> Array:
 	if not can_buy_pack(pack_id):
 		return []
-	var c := pack_cost(pack_id)
-	spend(c[0], c[1])
+	spend_all(pack_cost(pack_id))
 	var pulled := roll_pack(pack_id)
 	for id in pulled:
 		add_card(id)

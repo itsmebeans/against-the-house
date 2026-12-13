@@ -3,7 +3,7 @@ extends Control
 ##
 ## Test mode (used for automated screenshots):  godot -- --shots=<folder>
 
-enum Mode { TABLE, SHOP, COLLECTION, CUTSCENE, ENDED }
+enum Mode { TABLE, SHOP, COLLECTION, CUTSCENE, ENDED, MENU, FOCUS }
 
 const FOOL_TEX := preload("res://art/textures/card_fool.png")
 
@@ -29,6 +29,9 @@ func _ready() -> void:
 	_register_inputs()
 	_build_ui()
 	world.moved_to_station.connect(func(_i): hud.refresh_station())
+	world.station_added.connect(_connect_station)
+	for s in world.stations:
+		_connect_station(s)
 	GameState.game_won.connect(_on_won)
 	GameState.game_lost.connect(_on_lost)
 	GameState.card_changed.connect(_on_card_changed)
@@ -47,7 +50,7 @@ func _process(delta: float) -> void:
 	_refresh_t += delta
 	if _refresh_t > 0.25:
 		_refresh_t = 0.0
-		if mode == Mode.TABLE:
+		if mode == Mode.TABLE or mode == Mode.FOCUS:
 			hud.refresh_station()
 	_update_hover()
 
@@ -126,6 +129,10 @@ func _toggle(target: Mode) -> void:
 func _set_mode(m: Mode, instant := false) -> void:
 	if mode == Mode.CUTSCENE and m != Mode.TABLE and m != Mode.ENDED:
 		return
+	if m != Mode.FOCUS and m != Mode.MENU:
+		var cs := world.current_station()
+		if cs and cs.focused:
+			cs.focused = false   # leaving the close-up some other way (shop, collection...)
 	mode = m
 	hud.close_jump_menu()
 	var dur := 0.0 if instant else 0.45
@@ -140,6 +147,8 @@ func _set_mode(m: Mode, instant := false) -> void:
 			world.set_view(World.View.CUTSCENE, dur)
 	hud.visible = m != Mode.CUTSCENE
 	hud.set_table_ui_visible(m == Mode.TABLE)
+	if m == Mode.FOCUS:
+		hud.set_focus_ui()
 	_fade_control(collection, m == Mode.COLLECTION, dur)
 	_fade_control(shop, m == Mode.SHOP, dur)
 	if m == Mode.TABLE:
@@ -168,7 +177,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev.is_action_pressed("back"):
 			_skip_intro()
 		return
-	if mode == Mode.ENDED or bubble.is_talking():
+	if mode == Mode.ENDED or mode == Mode.MENU or bubble.is_talking():
+		return
+	if mode == Mode.FOCUS:
+		_focus_input(ev)
 		return
 	if shop.visible and shop.is_opening():
 		return
@@ -190,6 +202,43 @@ func _unhandled_input(ev: InputEvent) -> void:
 		_click_world(ev.position)
 
 
+## Input while a station has the camera (e.g. looking down into the dice tray).
+func _focus_input(ev: InputEvent) -> void:
+	var s := world.current_station()
+	if s == null:
+		_set_mode(Mode.TABLE)
+		return
+	if ev.is_action_pressed("back") or ev.is_action_pressed("look_up") or ev.is_action_pressed("look_down"):
+		s.leave_focus()
+	elif ev.is_action_pressed("action"):
+		s.on_action()
+	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		var hit := world.pick(_to_viewport(ev.position))
+		if not hit.is_empty() and hit.owner == s:
+			s.on_clicked(hit.collider)
+
+
+func _connect_station(s: Station) -> void:
+	s.ui_opened.connect(_on_station_ui.bind(s))
+	s.focus_changed.connect(_on_station_focus.bind(s))
+
+
+func _on_station_ui(control: Control, s: Station) -> void:
+	_ui_root.add_child(control)
+	_set_mode(Mode.MENU)
+	control.tree_exited.connect(func():
+		if is_inside_tree() and mode == Mode.MENU:
+			_set_mode(Mode.FOCUS if s.focused else Mode.TABLE))
+
+
+func _on_station_focus(active: bool, s: Station) -> void:
+	if active:
+		_set_mode(Mode.FOCUS)
+		world.focus(s)
+	elif mode == Mode.FOCUS:
+		_set_mode(Mode.TABLE)
+
+
 func _click_world(screen_pos: Vector2) -> void:
 	if mode != Mode.TABLE and mode != Mode.SHOP:
 		return
@@ -205,9 +254,9 @@ func _click_world(screen_pos: Vector2) -> void:
 
 func _update_hover() -> void:
 	var shape := Input.CURSOR_ARROW
-	if (mode == Mode.TABLE or mode == Mode.SHOP) and get_viewport().gui_get_hovered_control() == null:
+	if mode in [Mode.TABLE, Mode.SHOP, Mode.FOCUS] and get_viewport().gui_get_hovered_control() == null:
 		var hit := world.pick(_to_viewport(get_viewport().get_mouse_position()))
-		if not hit.is_empty() and (hit.owner is Man or hit.owner == world.current_station()):
+		if not hit.is_empty() and ((hit.owner is Man and mode != Mode.FOCUS) or hit.owner == world.current_station()):
 			shape = Input.CURSOR_POINTING_HAND
 	Input.set_default_cursor_shape(shape)
 
@@ -432,7 +481,69 @@ func _run_screenshot_test(dir: String) -> void:
 	await _shot(dir, "8_jump_blur")
 	await get_tree().create_timer(1.2).timeout
 	await _shot(dir, "9_far_station")
+	await _dice_test(dir)
 	get_tree().quit()
+
+
+func _dice_test(dir: String) -> void:
+	for suit in Data.SUIT_ORDER:
+		for i in (4 if suit in ["hearts", "cups", "wands"] else 2):
+			GameState.add_card("6_" + suit)
+	GameState.add_card("major_20")
+	for p in Data.packs:
+		GameState.unlock_pack(p)
+	_set_mode(Mode.SHOP)
+	await get_tree().create_timer(1.0).timeout
+	await _shot(dir, "10_shop_all_packs")
+	_set_mode(Mode.TABLE)
+	_jump_to(world.stations.find(world.stations.filter(func(s): return s is DiceStation)[0]))
+	await get_tree().create_timer(1.6).timeout
+	await _shot(dir, "11_dice_station")
+	var st: DiceStation = world.current_station()
+	var man_hit := world.pick(_to_viewport(_to_screen(world.man.global_position + Vector3(0, 1.3, 0))))
+	print("PICK man (dice station) -> ", man_hit.get("owner"))
+	st.on_action()
+	await get_tree().create_timer(0.3).timeout
+	var menu: DiceMenu = _ui_root.get_children().filter(func(c): return c is DiceMenu)[0]
+	menu._select_all()
+	await _shot(dir, "12_dice_menu")
+	var before := GameState.currencies.duplicate()
+	menu.confirmed.emit(menu.selection.duplicate())
+	await get_tree().create_timer(0.9).timeout
+	await _shot(dir, "13_tray_view")
+	var tray_hit := world.pick(_to_viewport(get_viewport().get_visible_rect().size / 2))
+	print("PICK tray -> ", tray_hit.get("owner"))
+	st.on_action()
+	await get_tree().create_timer(0.28).timeout
+	await _shot(dir, "14_rolling")
+	var cash_after_ante: float = GameState.currencies.cash
+	while st.rolling:
+		await get_tree().create_timer(0.1).timeout
+	await get_tree().create_timer(0.5).timeout
+	await _shot(dir, "15_rolled")
+	var tilts: Array = st._dice.map(func(d): return snappedf(d.read_top()[1], 0.01))
+	print("DICE values ", st.last_values, " total ", st.last_total, " flatness ", tilts)
+	print("DICE spent: cash %s glass %s karma %s ; paid %s" % [before.cash - cash_after_ante,
+			before.glass - GameState.currencies.glass, before.karma - GameState.currencies.karma,
+			GameState.currencies.cash - cash_after_ante])
+	var escaped := st._dice.filter(func(d): return absf(d.position.x - DiceStation.TRAY_POS.x) > DiceStation.TRAY_W / 2 + 0.01 or absf(d.position.z - DiceStation.TRAY_POS.z) > DiceStation.TRAY_D / 2 + 0.01)
+	print("DICE outside tray: ", escaped.size())
+	# more rolls to check the face reading holds up
+	var all_vals: Array = []
+	var worst := 1.0
+	for r in int(_cmd_arg("rolls") if _cmd_arg("rolls") != "" else "0"):
+		st.roll()
+		while st.rolling:
+			await get_tree().create_timer(0.1).timeout
+		all_vals.append_array(st.last_values)
+		for d in st._dice:
+			worst = minf(worst, d.read_top()[1])
+	if not all_vals.is_empty():
+		print("DICE extra rolls: %d values, worst flatness %.2f, mean %.2f" % [all_vals.size(), worst,
+				all_vals.reduce(func(a, b): return a + b, 0) / float(all_vals.size())])
+	st.leave_focus()
+	await get_tree().create_timer(0.8).timeout
+	await _shot(dir, "16_back_to_table")
 
 
 func _shot(dir: String, name_: String) -> void:

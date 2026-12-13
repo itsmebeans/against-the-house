@@ -22,6 +22,13 @@ func _ready() -> void:
 			for id in Data.cards:
 				if GameState.get_copies(id) == 0:
 					GameState.add_card(id)],
+		["+1 copy of every 6 (dice)", func():
+			for s in Data.SUIT_ORDER:
+				GameState.add_card("6_" + s)],
+		["Give Judgement (d20)", func(): GameState.add_card("major_20")],
+		["Unlock every pack", func():
+			for p in Data.packs:
+				GameState.unlock_pack(p)],
 		["Unlock every game", func():
 			for g in Data.games:
 				GameState.unlock_game(g)],

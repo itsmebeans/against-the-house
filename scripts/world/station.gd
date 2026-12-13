@@ -4,8 +4,33 @@ extends Node3D
 
 signal info_changed
 signal message(text: String, color: Color)   # floating text over the station
+## Ask main.gd to show a menu; table input is blocked until the control leaves the tree.
+signal ui_opened(control: Control)
+## The station wants the camera on its own close-up view (true) or is done with it (false).
+signal focus_changed(active: bool)
 
 var game_id := ""
+var focused := false
+
+
+## Camera pose for the close-up, relative to the player rig: {pos, rot (degrees), fov}.
+func focus_view() -> Dictionary:
+	return {}
+
+
+func enter_focus() -> void:
+	focused = true
+	focus_changed.emit(true)
+
+
+func leave_focus() -> void:
+	if focused:
+		focused = false
+		focus_changed.emit(false)
+
+
+func focus_hint() -> String:
+	return ""
 
 
 ## Rows shown in the station panel: [[label, value], ...]
@@ -28,14 +53,14 @@ func action_hint() -> String:
 
 
 ## Shows a short line of text floating above the station.
-func float_text(text: String, color := Color.WHITE, at := Vector3(0, 1.15, 0.2)) -> void:
+func float_text(text: String, color := Color.WHITE, at := Vector3(0, 1.15, 0.2), scale_ := 1.0) -> void:
 	var l := Label3D.new()
 	l.text = text
 	l.modulate = color
 	l.outline_modulate = Color(0, 0, 0, 0.9)
 	l.outline_size = 10
 	l.font_size = 48
-	l.pixel_size = 0.0016
+	l.pixel_size = 0.0016 * scale_
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -43,6 +68,6 @@ func float_text(text: String, color := Color.WHITE, at := Vector3(0, 1.15, 0.2))
 	add_child(l)
 	var t := create_tween()
 	t.set_parallel(true)
-	t.tween_property(l, "position:y", at.y + 0.22, 1.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_property(l, "position:y", at.y + 0.22 * scale_, 1.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	t.tween_property(l, "modulate:a", 0.0, 1.1).set_delay(0.4)
 	t.chain().tween_callback(l.queue_free)

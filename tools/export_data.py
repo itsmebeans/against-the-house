@@ -64,7 +64,8 @@ def read_rows(ws):
 
 
 def main():
-    wb = openpyxl.load_workbook(XLSX, data_only=True)
+    src = sys.argv[1] if len(sys.argv) > 1 else XLSX   # optional: export from another copy
+    wb = openpyxl.load_workbook(src, data_only=True)
     data = {}
     cfg = {}
     for row in read_rows(wb["Config"]):

@@ -44,8 +44,7 @@ func refresh() -> void:
 	for ch in _list.get_children():
 		ch.queue_free()
 	for pid in Data.packs_in_order():
-		if pid in GameState.unlocked_packs:
-			_list.add_child(_pack_tile(pid))
+		_list.add_child(_pack_tile(pid))
 
 
 func _pack_tile(pid: String) -> Control:
@@ -65,10 +64,31 @@ func _pack_tile(pid: String) -> Control:
 	var name_l := UiKit.label(str(p.name), 15)
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tile.add_child(name_l)
-	var cost := GameState.pack_cost(pid)
-	var b := UiKit.button("%s %s" % ["$" if cost[0] == "cash" else "", Data.format_amount(cost[1])] +
-			("" if cost[0] == "cash" else " " + str(cost[0])), _buy.bind(pid), 16)
+	if pid not in GameState.unlocked_packs:
+		tile.modulate = Color(1, 1, 1, 0.45)
+		var by := Data.card(str(p.get("unlocked_by", "")))
+		var lock := UiKit.label("Locked\n" + str(by.get("name", "?")), 13, UiKit.DIM)
+		lock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.add_child(lock)
+		return tile
+	var b := Button.new()
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.pressed.connect(_buy.bind(pid))
 	b.disabled = not GameState.can_buy_pack(pid)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for c in GameState.pack_cost(pid):
+		var ic := UiKit.icon(Data.currency_icon(c[0]), 18, Color(1, 0.4, 0.4) if c[0] == "blood" else Color.WHITE)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(ic)
+		var l := UiKit.label(Data.format_amount(c[1]), 15)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(l)
+	b.custom_minimum_size = Vector2(0, 34)
+	b.add_child(row)
 	tile.add_child(b)
 	return tile
 

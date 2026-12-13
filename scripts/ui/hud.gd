@@ -164,11 +164,19 @@ func refresh_station() -> void:
 	for row in rows:
 		_station_rows.add_child(UiKit.label(str(row[0]), 15, UiKit.DIM))
 		_station_rows.add_child(UiKit.label(str(row[1]), 17))
-	_station_hint.text = s.action_hint()
+	_station_hint.text = s.focus_hint() if s.focused else s.action_hint()
 	_station_hint.visible = _station_hint.text != ""
 	var n := world.stations.size()
-	_arrows[0].visible = world.current > 0
-	_arrows[1].visible = world.current < n - 1
+	_arrows[0].visible = world.current > 0 and not s.focused
+	_arrows[1].visible = world.current < n - 1 and not s.focused
+
+
+## Close-up on a station: keep its panel (with the close-up hint), hide the side arrows.
+func set_focus_ui() -> void:
+	for a in _arrows:
+		a.visible = false
+	_station_panel.visible = true
+	refresh_station()
 
 
 func set_table_ui_visible(v: bool) -> void:

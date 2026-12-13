@@ -17,7 +17,19 @@ const SUIT_COLORS := {
 	"wands": Color(0.36, 0.42, 0.96),
 	"major": Color(0.98, 0.9, 0.62),
 }
-const SUIT_ORDER := ["hearts", "spades", "diamonds", "clubs", "cups", "swords", "pentacles", "wands"]
+## Dice colours (body, pips) - keep in step with tools/make_textures.py DICE.
+const DICE_COLORS := {
+	"hearts": [Color8(240, 236, 228), Color8(230, 20, 20)],
+	"diamonds": [Color8(240, 236, 228), Color8(255, 72, 8)],
+	"spades": [Color8(240, 236, 228), Color8(16, 16, 18)],
+	"clubs": [Color8(240, 236, 228), Color8(10, 16, 128)],
+	"cups": [Color8(176, 24, 236), Color8(176, 8, 16)],
+	"swords": [Color8(70, 70, 74), Color8(78, 80, 150)],
+	"pentacles": [Color8(124, 10, 10), Color8(34, 32, 32)],
+	"wands": [Color8(66, 66, 220), Color8(200, 196, 18)],
+	"d20": [Color8(78, 26, 150), Color8(255, 214, 58)],
+}
+const SUIT_ORDER :=["hearts", "spades", "diamonds", "clubs", "cups", "swords", "pentacles", "wands"]
 
 var config: Dictionary = {}
 var currencies: Dictionary = {}

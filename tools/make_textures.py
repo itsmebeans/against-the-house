@@ -7,7 +7,7 @@ import math
 import os
 import random
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "art", "textures")
@@ -109,6 +109,65 @@ def fabric(base, w=32, h=32, var=10):
     return im
 
 
+# Dice colours, taken from art style references/dice refs: (body, pips)
+DICE = {
+    "hearts": ((240, 236, 228), (230, 20, 20)),
+    "diamonds": ((240, 236, 228), (255, 72, 8)),
+    "spades": ((240, 236, 228), (16, 16, 18)),
+    "clubs": ((240, 236, 228), (10, 16, 128)),
+    "cups": ((176, 24, 236), (176, 8, 16)),
+    "swords": ((70, 70, 74), (78, 80, 150)),
+    "pentacles": ((124, 10, 10), (34, 32, 32)),
+    "wands": ((66, 66, 220), (200, 196, 18)),
+}
+D20_BODY = (78, 26, 150)
+D20_INK = (255, 214, 58)
+PIPS = {1: [(1, 1)], 2: [(0, 0), (2, 2)], 3: [(0, 0), (1, 1), (2, 2)], 4: [(0, 0), (2, 0), (0, 2), (2, 2)],
+        5: [(0, 0), (2, 0), (1, 1), (0, 2), (2, 2)], 6: [(0, 0), (2, 0), (0, 1), (2, 1), (0, 2), (2, 2)]}
+CELL = 24
+
+
+def d6_atlas(body, pip):
+    """3x2 grid of faces 1..6 (left-to-right, top-to-bottom), CELL px each."""
+    im = Image.new("RGB", (CELL * 3, CELL * 2), body)
+    d = ImageDraw.Draw(im)
+    edge = tuple(max(0, c - 40) for c in body)
+    for n in range(1, 7):
+        cx, cy = ((n - 1) % 3) * CELL, ((n - 1) // 3) * CELL
+        d.rectangle([cx, cy, cx + CELL - 1, cy + CELL - 1], outline=edge)
+        for gx, gy in PIPS[n]:
+            px, py = cx + 6 + gx * 6, cy + 6 + gy * 6
+            d.ellipse([px - 2, py - 2, px + 2, py + 2], fill=pip)
+    return im
+
+
+def d20_atlas():
+    """5x4 grid of triangles numbered 1..20. Each face is UV-mapped onto its cell's triangle:
+    top-centre, bottom-left, bottom-right (see build_props.py)."""
+    cell = 32
+    im = Image.new("RGB", (cell * 5, cell * 4), D20_BODY)
+    d = ImageDraw.Draw(im)
+    try:
+        font = ImageFont.truetype("arialbd.ttf", 12)
+    except OSError:
+        font = ImageFont.load_default()
+    edge = (40, 10, 84)
+    for n in range(1, 21):
+        cx, cy = ((n - 1) % 5) * cell, ((n - 1) // 5) * cell
+        d.polygon([(cx + cell / 2, cy + 1), (cx + 1, cy + cell - 2), (cx + cell - 2, cy + cell - 2)], outline=edge)
+        text = str(n)
+        w = d.textlength(text, font=font)
+        d.text((cx + cell / 2 - w / 2, cy + cell * 0.42), text, font=font, fill=D20_INK)
+        if n in (6, 9):   # underline so 6 and 9 can be told apart
+            d.line([(cx + cell / 2 - w / 2, cy + cell * 0.42 + 13), (cx + cell / 2 + w / 2, cy + cell * 0.42 + 13)], fill=D20_INK)
+    # hard pixels: no anti-aliased grey edges
+    return im.quantize(colors=6).convert("RGB")
+
+
+def tray_felt():
+    return fabric((22, 70, 40), 32, 32, 7)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     wood().save(os.path.join(OUT, "wood_planks.png"))
@@ -119,6 +178,11 @@ def main():
     fabric((58, 48, 36)).save(os.path.join(OUT, "coat.png"))
     fabric((24, 22, 22), var=6).save(os.path.join(OUT, "hat.png"))
     fabric((26, 26, 30), var=8).save(os.path.join(OUT, "metal_dark.png"))
+    os.makedirs(os.path.join(OUT, "dice"), exist_ok=True)
+    for suit, (body, pip) in DICE.items():
+        d6_atlas(body, pip).save(os.path.join(OUT, "dice", f"d6_{suit}.png"))
+    d20_atlas().save(os.path.join(OUT, "dice", "d20.png"))
+    tray_felt().save(os.path.join(OUT, "felt.png"))
     print("Textures written to", os.path.relpath(OUT, ROOT))
 
 

@@ -47,7 +47,7 @@ The pixelated look comes from rendering 3D at 1/3 resolution (`stretch_shrink` o
 | `scripts/autoload/data.gd` | Reads `data/game_data.json` |
 | `scripts/autoload/game_state.gd` | Currencies, cards, unlocks, packs, card-modified stats, save/load (`user://save.json`) |
 | `scripts/main.gd` | Views (table / shop / collection), input, intro cutscene, win/lose, screenshot test |
-| `scripts/world/` | Table, lamps, the man, camera movement, stations (`coin_flip_station.gd`; new games extend `station.gd`) |
+| `scripts/world/` | Table, lamps, the man, camera movement, stations (`coin_flip_station.gd`, `dice_station.gd` + `die.gd`; new games extend `station.gd`) |
 | `scripts/ui/` | HUD, Collection, Pack Shop, speech bubble, debug panel |
 
 ### Adding a game
@@ -59,4 +59,13 @@ The pixelated look comes from rendering 3D at 1/3 resolution (`stretch_shrink` o
 
 ### Screenshot test
 
-`godot --path . -- --shots=<folder> [--intro=1]` plays through the main views on a throwaway save and writes PNGs.
+`godot --path . -- --shots=<folder> [--intro=1] [--rolls=N]` plays through the main views on a throwaway save and writes PNGs.
+It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that print how flat the dice landed and their average.
+
+### Dice
+
+- Dice per suit = copies of that suit's 6 (max 4); the d20 comes with Judgement. The station unlocks with your first 6 (`rank:6` in the Games tab).
+- Ante: `ante_basic` cash per basic die, `ante_minor` of the matching resource per Minor die (Cups = glass, Swords = steel, Pentacles = blood, Wands = karma), `ante_d20` for the d20. Payout = total x `payout_mult`.
+- Dice roll on their own physics layer (2), so they and the tray walls never block clicks.
+- The d6 face layout and d20 numbering come from `tools/blender/build_props.py`, which also writes `art/models/d20_faces.json` (face normals for reading the top face).
+- Changing dice colours: edit `DICE` in `tools/make_textures.py` and `DICE_COLORS` in `scripts/autoload/data.gd` (the menu icons).

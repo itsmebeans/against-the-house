@@ -5,8 +5,9 @@ extends Node3D
 signal moved_to_station(index: int)
 signal move_started
 signal move_finished
+signal station_added(station: Station)
 
-enum View { TABLE, SHOP, COLLECTION, CUTSCENE }
+enum View { TABLE, SHOP, COLLECTION, CUTSCENE, FOCUS }
 
 const SEGMENTS_EACH_SIDE := 40
 const EYE := Vector3(0, 1.42, 1.0)
@@ -52,7 +53,7 @@ func _process(delta: float) -> void:
 	man.target_x = rig.position.x
 	# faint idle sway so the view never feels frozen
 	_bob_t += delta
-	if not moving:
+	if not moving and view != View.FOCUS and not (_cam_tween and _cam_tween.is_running()):
 		camera.position.y = EYE.y + sin(_bob_t * 1.1) * 0.004
 		camera.rotation_degrees.z = sin(_bob_t * 0.7) * 0.15
 
@@ -111,13 +112,17 @@ func rebuild_stations(keep_position := false) -> void:
 	for s in stations:
 		s.queue_free()
 	stations.clear()
-	var order: Array = Data.games_in_order().filter(func(g): return g in GameState.unlocked_games)
+	# Variants (Bones, Yacht...) live inside their parent game, so they get no station of their own.
+	var order: Array = Data.games_in_order().filter(func(g):
+		return g in GameState.unlocked_games and str(Data.games[g].get("variant_of", "")) == "")
 	for i in order.size():
 		var gid: String = order[i]
 		var s: Station
 		match gid:
 			"coin_flip":
 				s = CoinFlipStation.new()
+			"dice":
+				s = DiceStation.new()
 			_:
 				s = PlaceholderStation.new()
 		s.game_id = gid
@@ -125,6 +130,7 @@ func rebuild_stations(keep_position := false) -> void:
 		s.position.x = i * spacing
 		add_child(s)
 		stations.append(s)
+		station_added.emit(s)
 		_ensure_lamp(i * spacing)
 	_ensure_lamp(0.0)
 	current = 0
@@ -188,10 +194,24 @@ func set_view(v: View, dur := 0.45) -> void:
 		_cam_tween.kill()
 	_cam_tween = create_tween()
 	_cam_tween.set_parallel(true)
-	_cam_tween.tween_property(camera, "rotation_degrees:x", PITCH[v], dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_cam_tween.tween_property(camera, "rotation_degrees", Vector3(PITCH[v], 0, 0), dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_cam_tween.tween_property(camera, "fov", FOV[v], dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	var z := EYE.z + (0.12 if v == View.COLLECTION else 0.0)
-	_cam_tween.tween_property(camera, "position:z", z, dur).set_trans(Tween.TRANS_SINE)
+	var pos := EYE + Vector3(0, 0, 0.12 if v == View.COLLECTION else 0.0)
+	_cam_tween.tween_property(camera, "position", pos, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Moves the camera to a station's close-up (see Station.focus_view()).
+func focus(station: Station, dur := 0.6) -> void:
+	var fv := station.focus_view()
+	if fv.is_empty():
+		return
+	view = View.FOCUS
+	if _cam_tween:
+		_cam_tween.kill()
+	_cam_tween = create_tween().set_parallel(true)
+	_cam_tween.tween_property(camera, "position", fv.pos, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_cam_tween.tween_property(camera, "rotation_degrees", fv.rot, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_cam_tween.tween_property(camera, "fov", fv.fov, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 # ------------------------------------------------------------------ picking
@@ -202,6 +222,7 @@ func pick(viewport_pos: Vector2) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, to)
 	q.collide_with_areas = true
 	q.collide_with_bodies = true
+	q.collision_mask = 1   # click targets only, not dice physics
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
 		return {}
