@@ -1,0 +1,94 @@
+class_name UiKit
+## Shared look for the 2D interface: dark wood panels, cream text.
+
+const INK := Color(0.95, 0.9, 0.78)
+const DIM := Color(0.62, 0.56, 0.48)
+const GOLD := Color(1.0, 0.82, 0.32)
+const BAD := Color(1.0, 0.42, 0.36)
+const PANEL := Color(0.09, 0.06, 0.045, 0.92)
+const EDGE := Color(0.35, 0.22, 0.12)
+
+
+static func make_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 18
+	t.set_color("font_color", "Label", INK)
+	t.set_color("font_color", "Button", INK)
+	t.set_color("font_hover_color", "Button", GOLD)
+	t.set_color("font_pressed_color", "Button", GOLD)
+	t.set_color("font_disabled_color", "Button", DIM * Color(1, 1, 1, 0.6))
+	t.set_stylebox("panel", "PanelContainer", panel_style())
+	t.set_stylebox("panel", "Panel", panel_style())
+	t.set_stylebox("normal", "Button", button_style(Color(0.2, 0.13, 0.08)))
+	t.set_stylebox("hover", "Button", button_style(Color(0.3, 0.19, 0.1)))
+	t.set_stylebox("pressed", "Button", button_style(Color(0.14, 0.09, 0.05)))
+	t.set_stylebox("disabled", "Button", button_style(Color(0.12, 0.09, 0.07)))
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	t.set_stylebox("panel", "TooltipPanel", panel_style())
+	t.set_color("font_color", "TooltipLabel", INK)
+	return t
+
+
+static func panel_style(bg := PANEL, edge := EDGE) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = edge
+	s.set_border_width_all(3)
+	s.set_corner_radius_all(2)
+	s.set_content_margin_all(10)
+	return s
+
+
+static func button_style(bg: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = EDGE
+	s.set_border_width_all(2)
+	s.set_content_margin_all(8)
+	s.content_margin_left = 14
+	s.content_margin_right = 14
+	return s
+
+
+static func label(text: String, size := 18, color := INK) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
+static func button(text: String, cb: Callable, size := 18) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_size_override("font_size", size)
+	b.pressed.connect(cb)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	return b
+
+
+static func icon(tex: Texture2D, px := 24, tint := Color.WHITE) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = tex
+	r.custom_minimum_size = Vector2(px, px)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.modulate = tint
+	return r
+
+
+## Pins a control to a point of its parent (ax, ay in 0..1) with a pixel offset.
+## grow_h / grow_v say which way it expands from that point (Control.GROW_DIRECTION_*).
+static func anchor(c: Control, ax: float, ay: float, off: Vector2,
+		grow_h := Control.GROW_DIRECTION_END, grow_v := Control.GROW_DIRECTION_END) -> void:
+	c.anchor_left = ax
+	c.anchor_right = ax
+	c.anchor_top = ay
+	c.anchor_bottom = ay
+	c.offset_left = off.x
+	c.offset_right = off.x
+	c.offset_top = off.y
+	c.offset_bottom = off.y
+	c.grow_horizontal = grow_h
+	c.grow_vertical = grow_v

@@ -1,0 +1,442 @@
+extends Control
+## Ties the 3D world and the interface together: views, input, the intro, win/lose.
+##
+## Test mode (used for automated screenshots):  godot -- --shots=<folder>
+
+enum Mode { TABLE, SHOP, COLLECTION, CUTSCENE, ENDED }
+
+const FOOL_TEX := preload("res://art/textures/card_fool.png")
+
+@onready var view_container: SubViewportContainer = $ViewContainer
+@onready var world: World = $ViewContainer/SubViewport/World
+@onready var post: ShaderMaterial = $ViewContainer.material
+
+var mode := Mode.TABLE
+var hud: Hud
+var collection: CollectionScreen
+var shop: PackShop
+var bubble: SpeechBubble
+var debug_panel: DebugPanel
+var banner: Label
+var end_panel: PanelContainer
+var _ui_root: Control
+var _refresh_t := 0.0
+var _intro_skipped := false
+var _intro_card: Node3D
+
+
+func _ready() -> void:
+	_register_inputs()
+	_build_ui()
+	world.moved_to_station.connect(func(_i): hud.refresh_station())
+	GameState.game_won.connect(_on_won)
+	GameState.game_lost.connect(_on_lost)
+	GameState.card_changed.connect(_on_card_changed)
+	var shots := _cmd_arg("shots")
+	if shots != "":
+		_run_screenshot_test(shots)
+	elif not GameState.flags.get("intro_done", false):
+		_play_intro()
+	else:
+		_set_mode(Mode.ENDED if GameState.ended else Mode.TABLE, true)
+		if GameState.ended:
+			_show_end(GameState.get_currency("cash") >= Data.cfg_f("win_cash"))
+
+
+func _process(delta: float) -> void:
+	_refresh_t += delta
+	if _refresh_t > 0.25:
+		_refresh_t = 0.0
+		if mode == Mode.TABLE:
+			hud.refresh_station()
+	_update_hover()
+
+
+# ------------------------------------------------------------------ setup
+func _register_inputs() -> void:
+	var binds := {
+		"move_left": [KEY_A, KEY_LEFT],
+		"move_right": [KEY_D, KEY_RIGHT],
+		"look_up": [KEY_W, KEY_UP],
+		"look_down": [KEY_S, KEY_DOWN],
+		"action": [KEY_SPACE, KEY_E],
+		"back": [KEY_ESCAPE],
+	}
+	for action in binds:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for key in binds[action]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = key
+			InputMap.action_add_event(action, ev)
+
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_ui_root = Control.new()
+	_ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.theme = UiKit.make_theme()
+	layer.add_child(_ui_root)
+
+	hud = Hud.new()
+	hud.world = world
+	_ui_root.add_child(hud)
+	hud.step_requested.connect(func(d): if mode == Mode.TABLE: world.step(d))
+	hud.jump_requested.connect(_jump_to)
+	hud.shop_requested.connect(func(): _toggle(Mode.SHOP))
+	hud.collection_requested.connect(func(): _toggle(Mode.COLLECTION))
+
+	collection = CollectionScreen.new()
+	collection.visible = false
+	_ui_root.add_child(collection)
+	collection.closed.connect(func(): _set_mode(Mode.TABLE))
+
+	shop = PackShop.new()
+	shop.visible = false
+	_ui_root.add_child(shop)
+	shop.closed.connect(func(): _set_mode(Mode.TABLE))
+	shop.cannot_afford.connect(func(): _flash_banner("Not enough to pay for that.", UiKit.BAD))
+
+	banner = UiKit.label("", 34, UiKit.GOLD)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.add_theme_constant_override("outline_size", 8)
+	banner.add_theme_color_override("font_outline_color", Color.BLACK)
+	UiKit.anchor(banner, 0.5, 0.36, Vector2.ZERO, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BOTH)
+	banner.modulate.a = 0.0
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(banner)
+
+	bubble = SpeechBubble.new()
+	bubble.anchor_func = func(): return _to_screen(world.man.bubble_anchor())
+	_ui_root.add_child(bubble)
+
+	if OS.is_debug_build():
+		debug_panel = DebugPanel.new()
+		_ui_root.add_child(debug_panel)
+		debug_panel.reload_requested.connect(_reload_data)
+
+
+# ------------------------------------------------------------------ modes
+func _toggle(target: Mode) -> void:
+	_set_mode(Mode.TABLE if mode == target else target)
+
+
+func _set_mode(m: Mode, instant := false) -> void:
+	if mode == Mode.CUTSCENE and m != Mode.TABLE and m != Mode.ENDED:
+		return
+	mode = m
+	hud.close_jump_menu()
+	var dur := 0.0 if instant else 0.45
+	match m:
+		Mode.TABLE:
+			world.set_view(World.View.TABLE, dur)
+		Mode.SHOP:
+			world.set_view(World.View.SHOP, dur)
+		Mode.COLLECTION:
+			world.set_view(World.View.COLLECTION, dur)
+		Mode.CUTSCENE:
+			world.set_view(World.View.CUTSCENE, dur)
+	hud.visible = m != Mode.CUTSCENE
+	hud.set_table_ui_visible(m == Mode.TABLE)
+	_fade_control(collection, m == Mode.COLLECTION, dur)
+	_fade_control(shop, m == Mode.SHOP, dur)
+	if m == Mode.TABLE:
+		_maybe_say_pending.call_deferred()
+	if m == Mode.SHOP:
+		shop.refresh()
+		if not GameState.flags.get("seen_shop", false):
+			GameState.flags["seen_shop"] = true
+			bubble.say_trigger("shop_open")
+
+
+func _fade_control(c: Control, show: bool, dur: float) -> void:
+	if show == c.visible:
+		return
+	if show:
+		c.visible = true
+		c.modulate.a = 0.0
+		c.create_tween().tween_property(c, "modulate:a", 1.0, maxf(dur * 0.8, 0.01)).set_delay(dur * 0.4)
+	else:
+		c.visible = false
+
+
+# ------------------------------------------------------------------ input
+func _unhandled_input(ev: InputEvent) -> void:
+	if mode == Mode.CUTSCENE:
+		if ev.is_action_pressed("back"):
+			_skip_intro()
+		return
+	if mode == Mode.ENDED or bubble.is_talking():
+		return
+	if shop.visible and shop.is_opening():
+		return
+	if ev.is_action_pressed("move_left") and mode == Mode.TABLE:
+		world.step(-1)
+	elif ev.is_action_pressed("move_right") and mode == Mode.TABLE:
+		world.step(1)
+	elif ev.is_action_pressed("look_up"):
+		_set_mode(Mode.TABLE if mode == Mode.COLLECTION else Mode.SHOP)
+	elif ev.is_action_pressed("look_down"):
+		_set_mode(Mode.TABLE if mode == Mode.SHOP else Mode.COLLECTION)
+	elif ev.is_action_pressed("back") and mode != Mode.TABLE:
+		_set_mode(Mode.TABLE)
+	elif ev.is_action_pressed("action") and mode == Mode.TABLE and not world.moving:
+		var s := world.current_station()
+		if s:
+			s.on_action()
+	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		_click_world(ev.position)
+
+
+func _click_world(screen_pos: Vector2) -> void:
+	if mode != Mode.TABLE and mode != Mode.SHOP:
+		return
+	var hit := world.pick(_to_viewport(screen_pos))
+	if hit.is_empty():
+		return
+	var owner_node: Node = hit.owner
+	if owner_node is Man:
+		_toggle(Mode.SHOP)
+	elif owner_node is Station and mode == Mode.TABLE and owner_node == world.current_station():
+		(owner_node as Station).on_clicked(hit.collider)
+
+
+func _update_hover() -> void:
+	var shape := Input.CURSOR_ARROW
+	if (mode == Mode.TABLE or mode == Mode.SHOP) and get_viewport().gui_get_hovered_control() == null:
+		var hit := world.pick(_to_viewport(get_viewport().get_mouse_position()))
+		if not hit.is_empty() and (hit.owner is Man or hit.owner == world.current_station()):
+			shape = Input.CURSOR_POINTING_HAND
+	Input.set_default_cursor_shape(shape)
+
+
+func _to_viewport(screen_pos: Vector2) -> Vector2:
+	return (screen_pos - view_container.global_position) / float(view_container.stretch_shrink)
+
+
+func _to_screen(world_pos: Vector3) -> Vector2:
+	return world.camera.unproject_position(world_pos) * float(view_container.stretch_shrink) + view_container.global_position
+
+
+func _jump_to(index: int) -> void:
+	if mode != Mode.TABLE or world.moving:
+		return
+	if absi(index - world.current) <= 1:
+		world.go_to(index)
+		return
+	# Far jump: smear the view so the games in between blur past.
+	var t := create_tween()
+	t.tween_property(post, "shader_parameter/blur_amount", 1.0, 0.15)
+	t.tween_interval(Data.cfg_f("move_time", 0.55) * 0.6)
+	t.tween_property(post, "shader_parameter/blur_amount", 0.0, 0.25)
+	world.go_to(index, true)
+
+
+# ------------------------------------------------------------------ events
+func _on_card_changed(id: String, copies: int) -> void:
+	if copies == 1 and Data.card(id).get("type") == "major" and id != "major_00" \
+			and not GameState.flags.get("seen_first_major", false):
+		GameState.flags["pending_first_major"] = true
+	_maybe_say_pending()
+
+
+## Lines that wait until the player is back at the table, looking at the man.
+func _maybe_say_pending() -> void:
+	if mode != Mode.TABLE or bubble.is_talking():
+		return
+	if GameState.flags.get("pending_first_major", false):
+		GameState.flags.erase("pending_first_major")
+		GameState.flags["seen_first_major"] = true
+		bubble.say_trigger("first_major")
+
+
+func _flash_banner(text: String, color := UiKit.GOLD) -> void:
+	banner.text = text
+	banner.add_theme_color_override("font_color", color)
+	var t := create_tween()
+	t.tween_property(banner, "modulate:a", 1.0, 0.25)
+	t.tween_interval(1.6)
+	t.tween_property(banner, "modulate:a", 0.0, 0.6)
+
+
+func _reload_data() -> void:
+	Data.load_data()
+	world.rebuild_stations(true)
+	collection.refresh_all()
+	shop.refresh()
+	_flash_banner("Spreadsheet data reloaded", UiKit.INK)
+
+
+# ------------------------------------------------------------------ intro
+func _play_intro() -> void:
+	_intro_skipped = false
+	_set_mode(Mode.CUTSCENE, true)
+	post.set_shader_parameter("fade", 1.0)
+	var t := create_tween()
+	t.tween_property(post, "shader_parameter/fade", 0.0, 2.5)
+	await t.finished
+	if _intro_skipped:
+		return
+	bubble.say_trigger("intro")
+	await bubble.finished
+	if _intro_skipped:
+		return
+	# He slides a card across the table, face down, then it turns over: The Fool.
+	_intro_card = Props.spawn(Props.CARD)
+	Props.set_card_face(_intro_card, FOOL_TEX)
+	_intro_card.scale = Vector3.ONE * 1.8
+	_intro_card.position = Vector3(world.rig.position.x - 0.25, 0.952, -0.6)
+	_intro_card.rotation = Vector3(PI, 0.4, 0)
+	world.add_child(_intro_card)
+	var s := create_tween()
+	s.tween_property(_intro_card, "position", Vector3(world.rig.position.x - 0.32, 0.952, 0.22), 1.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	s.parallel().tween_property(_intro_card, "rotation:y", 0.0, 1.1)
+	s.tween_interval(0.4)
+	s.tween_property(_intro_card, "position:y", 1.02, 0.2)
+	s.parallel().tween_property(_intro_card, "rotation:x", 0.0, 0.4).set_trans(Tween.TRANS_BACK)
+	s.tween_property(_intro_card, "position:y", 0.952, 0.15)
+	await s.finished
+	if _intro_skipped:
+		return
+	world.set_view(World.View.TABLE, 0.6)
+	GameState.add_card("major_00")
+	_flash_banner("THE FOOL\nCoin Flip unlocked")
+	await get_tree().create_timer(1.2).timeout
+	if _intro_skipped:
+		return
+	bubble.say_trigger("intro_after_card")
+	await bubble.finished
+	if _intro_skipped:
+		return
+	_finish_intro()
+
+
+func _skip_intro() -> void:
+	if _intro_skipped:
+		return
+	_intro_skipped = true
+	bubble.visible = false
+	post.set_shader_parameter("fade", 0.0)
+	_finish_intro()
+
+
+func _finish_intro() -> void:
+	if GameState.get_copies("major_00") == 0:
+		GameState.add_card("major_00")
+	if is_instance_valid(_intro_card):
+		var card := _intro_card
+		var t := create_tween()
+		t.tween_property(card, "scale", Vector3.ZERO, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		t.tween_callback(card.queue_free)
+	GameState.flags["intro_done"] = true
+	GameState.save_game()
+	_set_mode(Mode.TABLE)
+	hud.refresh_station()
+
+
+# ------------------------------------------------------------------ win / lose
+func _on_won() -> void:
+	_show_end(true)
+
+
+func _on_lost() -> void:
+	_show_end(false)
+
+
+func _show_end(won: bool) -> void:
+	_set_mode(Mode.ENDED)
+	world.set_view(World.View.SHOP, 1.0)
+	hud.visible = false
+	if is_instance_valid(end_panel):
+		end_panel.queue_free()
+	end_panel = PanelContainer.new()
+	UiKit.anchor(end_panel, 0.5, 0.7, Vector2.ZERO, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BOTH)
+	_ui_root.add_child(end_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	end_panel.add_child(v)
+	var title := UiKit.label("YOU ESCAPED" if won else "YOU BLED OUT", 36, UiKit.GOLD if won else UiKit.BAD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	v.add_child(UiKit.button("Start over", func():
+		GameState.delete_save_and_restart()
+		get_tree().reload_current_scene()))
+	bubble.say_trigger("win" if won else "lose")
+
+
+# ------------------------------------------------------------------ screenshot test
+func _cmd_arg(key: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--%s=" % key):
+			return a.split("=", true, 1)[1]
+	return ""
+
+
+## Plays through the main views on a throwaway state and saves a PNG of each, then quits.
+func _run_screenshot_test(dir: String) -> void:
+	GameState.saving_enabled = false
+	GameState.new_game()
+	DirAccess.make_dir_recursive_absolute(dir)
+	if _cmd_arg("intro") != "":
+		_play_intro()
+		await get_tree().create_timer(3.2).timeout
+		await _shot(dir, "0_intro_bubble")
+		bubble.advance(); bubble.advance(); bubble.advance(); bubble.advance(); bubble.advance(); bubble.advance()
+		await get_tree().create_timer(2.6).timeout
+		await _shot(dir, "0_intro_card")
+		_skip_intro()
+	else:
+		GameState.flags["intro_done"] = true
+		GameState.flags["seen_shop"] = true
+		GameState.add_card("major_00")
+	GameState.add_currency("cash", 500)
+	for id in ["2_hearts", "2_spades", "7_clubs", "q_cups", "a_wands", "major_09"]:
+		GameState.add_card(id)
+	GameState.add_card("2_hearts")
+	GameState.discover("k_spades")
+	_set_mode(Mode.TABLE, true)
+	await get_tree().create_timer(1.0).timeout
+	await _shot(dir, "1_table")
+	var coin_hit := world.pick(_to_viewport(_to_screen((world.current_station() as CoinFlipStation).coin.global_position)))
+	var man_hit := world.pick(_to_viewport(_to_screen(world.man.global_position + Vector3(0, 1.3, 0))))
+	print("PICK coin -> ", coin_hit.get("owner"), "   man -> ", man_hit.get("owner"))
+	world.current_station().on_action()
+	await get_tree().create_timer(0.35).timeout
+	await _shot(dir, "2_flip_midair")
+	await get_tree().create_timer(2.2).timeout
+	await _shot(dir, "3_after_flip")
+	_set_mode(Mode.COLLECTION)
+	await get_tree().create_timer(1.0).timeout
+	await _shot(dir, "4_collection")
+	_set_mode(Mode.SHOP)
+	await get_tree().create_timer(1.0).timeout
+	await _shot(dir, "5_shop")
+	shop._buy("basic")
+	await get_tree().create_timer(0.3).timeout
+	shop._reveal_all()
+	await get_tree().create_timer(0.6).timeout
+	await _shot(dir, "6_pack_open")
+	shop._opening.visible = false
+	_set_mode(Mode.TABLE)
+	for g in ["dice", "slots", "the_wheel"]:
+		GameState.unlock_game(g)
+	await get_tree().create_timer(0.6).timeout
+	world.step(1)
+	await get_tree().create_timer(0.25).timeout
+	await _shot(dir, "7_moving")
+	await get_tree().create_timer(0.8).timeout
+	_jump_to(3)
+	await get_tree().create_timer(0.25).timeout
+	await _shot(dir, "8_jump_blur")
+	await get_tree().create_timer(1.2).timeout
+	await _shot(dir, "9_far_station")
+	get_tree().quit()
+
+
+func _shot(dir: String, name_: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(dir.path_join(name_ + ".png"))
+	print("shot ", name_)

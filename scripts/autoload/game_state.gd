@@ -1,0 +1,276 @@
+extends Node
+## Everything that changes while playing: currencies, cards, unlocks. Saved to user://save.json.
+
+signal currency_changed(id: String, value: float)
+signal card_changed(card_id: String, copies: int)
+signal game_unlocked(game_id: String)
+signal pack_unlocked(pack_id: String)
+signal game_won
+signal game_lost
+signal state_reset
+
+const SAVE_PATH := "user://save.json"
+const SAVE_VERSION := 1
+
+var currencies: Dictionary = {}
+var copies: Dictionary = {}        # card_id -> int
+var discovered: Dictionary = {}    # card_id -> true
+var unlocked_games: Array = []
+var unlocked_packs: Array = []
+var flags: Dictionary = {}
+var ended := false
+var saving_enabled := true
+
+var _autosave_timer := 0.0
+
+
+func _ready() -> void:
+	if not load_game():
+		new_game()
+
+
+func _process(delta: float) -> void:
+	_autosave_timer += delta
+	if _autosave_timer >= Data.cfg_f("autosave_seconds", 15.0):
+		_autosave_timer = 0.0
+		save_game()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_game()
+
+
+# ------------------------------------------------------------------ new / save / load
+func new_game() -> void:
+	currencies = {}
+	for id in Data.currencies:
+		currencies[id] = 0.0
+	currencies["cash"] = Data.cfg_f("start_cash", 10.0)
+	currencies["blood"] = Data.cfg_f("start_blood", 10.0)
+	currencies["karma"] = Data.cfg_f("start_karma", 0.0)
+	copies = {}
+	discovered = {}
+	unlocked_games = []
+	unlocked_packs = []
+	for pid in Data.packs:
+		if str(Data.packs[pid].get("unlocked_by", "")) == "":
+			unlocked_packs.append(pid)
+	flags = {}
+	ended = false
+	state_reset.emit()
+
+
+func save_game() -> void:
+	if not saving_enabled:
+		return
+	var d := {
+		"version": SAVE_VERSION,
+		"currencies": currencies,
+		"copies": copies,
+		"discovered": discovered.keys(),
+		"unlocked_games": unlocked_games,
+		"unlocked_packs": unlocked_packs,
+		"flags": flags,
+		"ended": ended,
+		"saved_at": Time.get_unix_time_from_system(),
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(d, "\t"))
+
+
+func load_game() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if typeof(d) != TYPE_DICTIONARY:
+		return false
+	new_game()  # defaults for anything the save doesn't have
+	for k in d.get("currencies", {}):
+		currencies[k] = float(d.currencies[k])
+	for k in d.get("copies", {}):
+		copies[k] = int(d.copies[k])
+	for k in d.get("discovered", []):
+		discovered[k] = true
+	unlocked_games = d.get("unlocked_games", [])
+	for p in d.get("unlocked_packs", []):
+		if p not in unlocked_packs:
+			unlocked_packs.append(p)
+	flags = d.get("flags", {})
+	ended = bool(d.get("ended", false))
+	state_reset.emit()
+	return true
+
+
+func delete_save_and_restart() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	new_game()
+
+
+# ------------------------------------------------------------------ currencies
+func get_currency(id: String) -> float:
+	return float(currencies.get(id, 0.0))
+
+
+func add_currency(id: String, amount: float) -> void:
+	currencies[id] = get_currency(id) + amount
+	currency_changed.emit(id, currencies[id])
+	_check_end()
+
+
+func can_afford(id: String, amount: float) -> bool:
+	return get_currency(id) + 0.00001 >= amount
+
+
+func spend(id: String, amount: float) -> bool:
+	if not can_afford(id, amount):
+		return false
+	add_currency(id, -amount)
+	return true
+
+
+func _check_end() -> void:
+	if ended:
+		return
+	if get_currency("cash") >= Data.cfg_f("win_cash", 1000000.0):
+		ended = true
+		game_won.emit()
+	elif get_currency("blood") <= 0.0:
+		ended = true
+		game_lost.emit()
+
+
+# ------------------------------------------------------------------ cards
+func get_copies(id: String) -> int:
+	return int(copies.get(id, 0))
+
+
+func is_maxed(id: String) -> bool:
+	return get_copies(id) >= Data.max_copies(id)
+
+
+func is_discovered(id: String) -> bool:
+	return discovered.has(id) or get_copies(id) > 0
+
+
+func discover(id: String) -> void:
+	if not discovered.has(id):
+		discovered[id] = true
+		card_changed.emit(id, get_copies(id))
+
+
+func add_card(id: String) -> void:
+	if not Data.cards.has(id) or is_maxed(id):
+		return
+	var first := get_copies(id) == 0
+	copies[id] = get_copies(id) + 1
+	discovered[id] = true
+	card_changed.emit(id, copies[id])
+	if first:
+		_apply_unlocks(id)
+
+
+func _apply_unlocks(card_id: String) -> void:
+	for part in str(Data.card(card_id).get("unlocks", "")).split(";", false):
+		var bits := part.strip_edges().split(":")
+		if bits.size() != 2:
+			continue
+		if bits[0] == "game":
+			unlock_game(bits[1])
+		elif bits[0] == "pack":
+			unlock_pack(bits[1])
+	for gid in Data.games:
+		if str(Data.games[gid].get("unlocked_by", "")) == card_id:
+			unlock_game(gid)
+	for pid in Data.packs:
+		if str(Data.packs[pid].get("unlocked_by", "")) == card_id:
+			unlock_pack(pid)
+
+
+func unlock_game(id: String) -> void:
+	if Data.games.has(id) and id not in unlocked_games:
+		unlocked_games.append(id)
+		game_unlocked.emit(id)
+
+
+func unlock_pack(id: String) -> void:
+	if Data.packs.has(id) and id not in unlocked_packs:
+		unlocked_packs.append(id)
+		pack_unlocked.emit(id)
+
+
+## A game's stat after card modifiers. With 0 copies the base value from "Game Stats" is used.
+func stat(game: String, stat_name: String) -> float:
+	var value := float(Data.game_stats.get(game, {}).get(stat_name, 0.0))
+	for row in Data.card_modifiers:
+		if not row.get("active", false) or row.game != game or row.stat != stat_name:
+			continue
+		var level := get_copies(str(row.card_id))
+		if level > 0:
+			value = float(row.get("L%d" % level, value))
+	return value
+
+
+# ------------------------------------------------------------------ packs
+func pack_cost(pack_id: String) -> Array:
+	var p: Dictionary = Data.packs[pack_id]
+	return [str(p.cost_currency), float(p.cost)]
+
+
+func can_buy_pack(pack_id: String) -> bool:
+	var c := pack_cost(pack_id)
+	return pack_id in unlocked_packs and can_afford(c[0], c[1])
+
+
+## Pays for a pack, rolls its cards and adds them to the collection. Returns the card ids.
+func buy_pack(pack_id: String) -> Array:
+	if not can_buy_pack(pack_id):
+		return []
+	var c := pack_cost(pack_id)
+	spend(c[0], c[1])
+	var pulled := roll_pack(pack_id)
+	for id in pulled:
+		add_card(id)
+	return pulled
+
+
+func roll_pack(pack_id: String) -> Array:
+	var result: Array = []
+	for slot in str(Data.packs[pack_id].slots).split(";", false):
+		var pool: Array = []
+		for option in slot.split("|", false):
+			pool.append_array(_pool(option.strip_edges(), result))
+		if pool.is_empty():   # everything in that pool is maxed: fall back to anything left
+			pool = _pool("basic", result) + _pool("minor", result) + _pool("major", result)
+		if not pool.is_empty():
+			result.append(pool.pick_random())
+	return result
+
+
+func _pool(spec: String, already: Array) -> Array:
+	var bits := spec.split(":")
+	var ctype := bits[0]
+	var suit := bits[1] if bits.size() > 1 else ""
+	var out: Array = []
+	for id in Data.cards:
+		var c: Dictionary = Data.cards[id]
+		if c.type != ctype or (suit != "" and c.suit != suit):
+			continue
+		if get_copies(id) + already.count(id) >= Data.max_copies(id):
+			continue
+		out.append(id)
+	return out
+
+
+## Buy one copy of a specific card with cardboard (from the Collection).
+func card_cardboard_cost(_id: String) -> float:
+	return Data.cfg_f("cardboard_card_cost", 5.0)
+
+
+func buy_card_with_cardboard(id: String) -> bool:
+	if is_maxed(id) or not spend("cardboard", card_cardboard_cost(id)):
+		return false
+	add_card(id)
+	return true
