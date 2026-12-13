@@ -18,6 +18,8 @@ var _icon: TextureRect
 var _rank_tl: Label
 var _rank_br: Label
 var _pips: HBoxContainer
+## Builds this card's hover panel (the Collection sets it); null = the plain text tooltip.
+var tooltip_builder: Callable
 
 
 func _init(id := "", card_size := Vector2(56, 78)) -> void:
@@ -135,6 +137,10 @@ func _draw() -> void:
 			draw_rect(r, face)
 			draw_rect(r.grow(-3), Color(0, 0, 0, 0.12), false, 1.0)
 			draw_rect(r, Color(0.08, 0.05, 0.04), false, 2.0)
+
+
+func _make_custom_tooltip(_for_text: String) -> Object:
+	return tooltip_builder.call(card_id) if tooltip_builder.is_valid() else null
 
 
 static func _roman(n: int) -> String:

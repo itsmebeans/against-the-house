@@ -209,6 +209,19 @@ func _pose() -> void:
 		coin.position = REST + Vector3(0, 0.012 * sin(clampf(b / 0.14, 0.0, 1.0) * PI), 0)
 
 
+## Every flip counts (yours or automation's). After the 10th, he gives you the 2 of Spades
+## (main.gd plays it once the flip has finished; Play (DEBUG) skips the scene and just adds the card).
+func _count_story_flip() -> void:
+	var total := int(GameState.flags.get("coin_flips_total", 0)) + 1
+	GameState.flags["coin_flips_total"] = total
+	if total >= 10 and not GameState.flags.get("spades_gift_done", false):
+		if GameState.debug:
+			GameState.flags["spades_gift_done"] = true
+			GameState.add_card("2_spades")
+		else:
+			GameState.flags["spades_gift_pending"] = true
+
+
 func _rest_pose() -> void:
 	coin.position = REST
 	coin.rotation = Vector3(0.0 if last_result != "Tails" else PI, 0, 0)
@@ -217,6 +230,7 @@ func _rest_pose() -> void:
 func _land() -> void:
 	_landed = true
 	flips += 1
+	_count_story_flip()
 	if watched:
 		coin.rotation.x = 0.0 if _heads else PI
 	if _heads:

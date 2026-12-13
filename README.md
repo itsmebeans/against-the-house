@@ -76,6 +76,15 @@ A station is `watched` only while you're at it, looking at the table. `main.gd` 
 - When you arrive mid-round, `_on_watched_changed(true)` restarts that round with its animation, so nothing looks missed.
 - Coin Flip runs each flip on a timer and works out the coin's pose from it, so it can run unseen.
 
+### Collection tooltips
+
+Hovering a card shows a framed felt panel, the same look as the trays. It's `art/ui/tooltip_panel.png` from `render_ui.py`, drawn by `UiKit.tooltip_style()` as a 9-slice.
+- Every tooltip in the game uses that frame.
+- Contents: the card's rank and suit and its name, then what it modifies, then the value now with units. Then how to buy a copy, and the collected pips at the bottom.
+- What it modifies comes from the Card Modifiers tab's **tooltip label** column, for quick edits. Cards with no modifier row show their Cards-tab `effect_summary` instead (a 6 shows how many dice it gives you).
+- Built in `CollectionScreen._tooltip_panel()`. `CardView.tooltip_builder` hands it to Godot's tooltip.
+- Re-render only the tooltip art: `blender --background --factory-startup --python tools/blender/render_ui.py -- tooltip`. It also takes `tray` and `scroll`.
+
 ### Card tags on menus
 
 Anything a card drives shows that card's rank and suit (`UiKit.card_tag(card_id)`), e.g. "2" + Pentacles beside Coin Value.
@@ -142,6 +151,16 @@ Pressing Play (F5) in the editor opens the title screen. To skip it, put `-- --d
 - You pick the card up (it's lit by a small light while you hold it), and **Embark** appears.
 - Embark: the card goes away, the Collection opens and scrolls to the bottom, and 1s later The Fool is added. Coin Flip appears on the table.
 - `--shots=<folder> --intro=1` plays it through and screenshots each beat.
+
+### 2 of Spades (after 10 coin flips)
+
+Every flip counts, yours or automation's (`coin_flips_total` flag). After the 10th he gives you the 2 of Spades (`_spades_cutscene()` in `main.gd`):
+- It starts once that flip has finished and you're at the table or the coin, not in a menu. Your control and automation pause.
+- At the coin he says the Dialogue tab's `spades_offer` line. You back out to face him, he says `spades_give`, and places the card.
+- You pick it up, he says `spades_explain`, and you put it away. The Collection opens on the Spades row, and a second later the card goes in.
+- Play (DEBUG) skips the scene and just adds the card.
+- The card moments (place, pick up, put away, add in the Collection) are shared helpers, `_card_placed()` and the rest, so later scenes can reuse them.
+- `_card_picked_up(light, face)`: a dark card like The Fool needs the light (0.9); a white pip card needs less (0.35) and a dimmer face (0.6), or it glares.
 
 ### Screenshot test
 

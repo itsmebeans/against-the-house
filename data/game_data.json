@@ -1837,7 +1837,8 @@
    "active": true,
    "notes": "Seconds per flip; each copy is 0.5s faster",
    "name": "Flip Speed",
-   "format": "seconds"
+   "format": "seconds",
+   "tooltip label": "Coin Flip: time per flip"
   },
   {
    "card_id": "2_spades",
@@ -1851,7 +1852,8 @@
    "active": true,
    "notes": "Heads pays coin value x this (plus the coin back)",
    "name": "Payout",
-   "format": "ratio"
+   "format": "ratio",
+   "tooltip label": "Coin Flip: heads payout"
   },
   {
    "card_id": "2_diamonds",
@@ -1865,7 +1867,8 @@
    "active": false,
    "notes": "Chance a win also drops cardboard",
    "name": "",
-   "format": ""
+   "format": "",
+   "tooltip label": "Coin Flip: cardboard on a win"
   },
   {
    "card_id": "2_clubs",
@@ -1879,7 +1882,8 @@
    "active": true,
    "notes": "Chance the coin lands heads",
    "name": "Heads Chance",
-   "format": "percent"
+   "format": "percent",
+   "tooltip label": "Coin Flip: chance of heads"
   },
   {
    "card_id": "2_cups",
@@ -1893,7 +1897,8 @@
    "active": true,
    "notes": "Flips on its own on any screen: every 10s / 7s / 4s / as soon as the last flip ends",
    "name": "Automation",
-   "format": "auto"
+   "format": "auto",
+   "tooltip label": "Coin Flip: automatic flips"
   },
   {
    "card_id": "2_swords",
@@ -1907,7 +1912,8 @@
    "active": false,
    "notes": "Fraction of ante returned on tails",
    "name": "",
-   "format": ""
+   "format": "",
+   "tooltip label": "Coin Flip: refund on tails"
   },
   {
    "card_id": "2_pentacles",
@@ -1921,7 +1927,8 @@
    "active": true,
    "notes": "Penny > Nickel > Dime > Quarter > Golden Dollar. A flip costs the coin; the coin skin follows this",
    "name": "Coin Value",
-   "format": "cash"
+   "format": "cash",
+   "tooltip label": "Coin Flip: coin value"
   },
   {
    "card_id": "2_wands",
@@ -1935,7 +1942,8 @@
    "active": false,
    "notes": "Karma to force heads (0 = cannot cheat)",
    "name": "",
-   "format": ""
+   "format": "",
+   "tooltip label": "Coin Flip: karma to force heads"
   }
  ],
  "game_stats": [
@@ -2154,6 +2162,30 @@
    "speaker": "man",
    "text": "[placeholder]",
    "notes": "Blood reached 0"
+  },
+  {
+   "id": "spades_01",
+   "trigger": "spades_offer",
+   "order": 1,
+   "speaker": "man",
+   "text": "If you're really going to do this... let me help you.",
+   "notes": "After your 10th coin flip, still at the coin"
+  },
+  {
+   "id": "spades_02",
+   "trigger": "spades_give",
+   "order": 1,
+   "speaker": "man",
+   "text": "Here. More bang for your buck.",
+   "notes": "Then he places the 2 of Spades"
+  },
+  {
+   "id": "spades_03",
+   "trigger": "spades_explain",
+   "order": 1,
+   "speaker": "man",
+   "text": "The suit of strength. Power. If you're looking for bigger payouts, grab some Spades.",
+   "notes": "While you hold the 2 of Spades"
   }
  ],
  "locked_modifiers": [

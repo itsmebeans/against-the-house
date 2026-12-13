@@ -71,6 +71,7 @@ func _start_game(debug_mode: bool) -> void:
 func _process(delta: float) -> void:
 	_update_watched()
 	_intro_process(delta)
+	_maybe_start_story()
 	_refresh_t += delta
 	if _refresh_t > 0.25:
 		_refresh_t = 0.0
@@ -459,8 +460,86 @@ func _play_intro() -> void:
 	await bubble.finished
 
 	# He places The Fool on the table, face down, and turns it over.
+	await _card_placed(FOOL_TEX)
+	bubble.say_trigger("intro_card")
+	await bubble.finished
+	await _card_picked_up(0.9, 1.0)
+
+	var embark := UiKit.button("Embark", func(): _embarked.emit(), 26)
+	embark.custom_minimum_size = Vector2(220, 0)
+	UiKit.anchor(embark, 0.5, 0.88, Vector2(-110, 0))
+	embark.modulate.a = 0.0
+	_ui_root.add_child(embark)
+	embark.create_tween().tween_property(embark, "modulate:a", 1.0, 0.5).set_delay(0.4)
+	_intro_embark = embark
+	await _embarked
+	embark.queue_free()
+
+	# Put it away, open the Collection, scroll to the bottom, then a second later The Fool goes in.
+	await _card_put_away()
+	await _added_in_collection("major_00", true)
+	GameState.flags["fool_banner"] = true      # "Coin Flip unlocked" shows when you look back at the table
+	GameState.flags["intro_done"] = true
+	GameState.save_game()
+	mode = Mode.COLLECTION                      # control is yours
+
+
+# ------------------------------------------------------------------ 2 of Spades (after 10 coin flips)
+## Starts once the 10th flip has finished and you're at the table (see _process / CoinFlipStation._land).
+## "If you're really going to do this..." at the coin -> you back out and face him -> "Here. More bang for
+## your buck." -> he places the 2 of Spades -> you pick it up -> "The suit of strength..." -> you put it away
+## -> the Collection opens and, a second later, the 2 of Spades goes in. Then control is yours again.
+func _maybe_start_story() -> void:
+	if not GameState.flags.get("spades_gift_pending", false) or not GameState.playing:
+		return
+	if not (mode == Mode.TABLE or mode == Mode.FOCUS) or world.moving or bubble.is_talking():
+		return
+	var cs := world.current_station()
+	if cs is CoinFlipStation and cs.flipping:
+		return
+	_spades_cutscene()
+
+
+func _spades_cutscene() -> void:
+	GameState.flags.erase("spades_gift_pending")
+	GameState.flags["spades_gift_done"] = true
+	GameState.playing = false                   # automation waits too
+	var cs := world.current_station()
+	mode = Mode.CUTSCENE                        # no control, but stay where you are for his first line
+	hud.visible = false
+	if is_instance_valid(_focus_ui):
+		_focus_ui.visible = false
+	bubble.say_trigger("spades_offer")
+	await bubble.finished
+	# back out of the coin game and face him
+	if cs and cs.focused:
+		cs.focused = false
+		cs.focus_changed.emit(false)
+	if is_instance_valid(_focus_ui):
+		_focus_ui.queue_free()
+	world.set_view(World.View.CUTSCENE, 0.7)
+	hud.visible = false
+	await get_tree().create_timer(0.8).timeout
+	bubble.say_trigger("spades_give")
+	await bubble.finished
+	var spades: Texture2D = load("res://art/textures/cards/2_spades.png")
+	await _card_placed(spades)
+	await _card_picked_up(0.35, 0.6)
+	await get_tree().create_timer(0.4).timeout
+	bubble.say_trigger("spades_explain")
+	await bubble.finished
+	await _card_put_away()
+	await _added_in_collection("2_spades", false)
+	GameState.playing = true
+	GameState.save_game()
+	mode = Mode.COLLECTION                      # control is yours
+
+
+# ------------------------------------------------------------------ cutscene card moments
+## He places a card on the table in front of you, face down, and turns it over.
+func _card_placed(tex: Texture2D) -> void:
 	_intro_card = Props.spawn(Props.CARD)
-	Props.set_card_face(_intro_card, FOOL_TEX)
+	Props.set_card_face(_intro_card, tex)
 	_intro_card.scale = Vector3.ONE * 1.8
 	var x := world.rig.position.x
 	_intro_card.position = Vector3(x + 0.12, 1.25, -0.75)
@@ -474,59 +553,63 @@ func _play_intro() -> void:
 	s.parallel().tween_property(_intro_card, "rotation:x", 0.0, 0.4).set_trans(Tween.TRANS_BACK)
 	s.tween_property(_intro_card, "position:y", 0.952, 0.15)
 	await s.finished
-	bubble.say_trigger("intro_card")
-	await bubble.finished
 
-	# You pick it up and look at it up close.
+
+const HELD := Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0)), Vector3(0, -0.005, -0.2))
+
+
+## You pick the card up and hold it in front of you (lit by a small light, gently swaying).
+## light: the small warm light from your side (the dark Fool needs it; a white pip card doesn't).
+## face: how bright its face is drawn while held (below 1 keeps a white card from glaring in the bloom).
+func _card_picked_up(light := 0.9, face := 1.0) -> void:
 	var cam := world.camera
-	var held := Transform3D(Basis.from_euler(Vector3(PI / 2.0, 0, 0)), Vector3(0, -0.005, -0.2))
 	var from := _intro_card.global_transform
 	var pick := create_tween()
 	pick.tween_method(func(k: float):
-		var to := cam.global_transform * held
+		var to := cam.global_transform * HELD
 		_intro_card.global_transform = from.interpolate_with(to, k), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await pick.finished
 	world.remove_child(_intro_card)
 	cam.add_child(_intro_card)                  # now it moves with your view
-	_intro_card.transform = held
+	_intro_card.transform = HELD
 	_intro_card.scale = Vector3.ONE
+	var mi := Props.first_mesh(_intro_card)
+	var mat := mi.get_surface_override_material(0) as StandardMaterial3D
+	if mat and face < 1.0:
+		mat.albedo_color = Color(face, face, face)
 	# the lamp is behind the card now: a soft warm light from your side so you can see it
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.82, 0.6)
-	glow.light_energy = 0.9
+	glow.light_energy = light
 	glow.omni_range = 0.6
 	glow.position = Vector3(0.05, 0.12, 0.05)
 	cam.add_child(glow)
 	_intro_glow = glow
 	_intro_sway = true
 
-	var embark := UiKit.button("Embark", func(): _embarked.emit(), 26)
-	embark.custom_minimum_size = Vector2(220, 0)
-	UiKit.anchor(embark, 0.5, 0.88, Vector2(-110, 0))
-	embark.modulate.a = 0.0
-	_ui_root.add_child(embark)
-	embark.create_tween().tween_property(embark, "modulate:a", 1.0, 0.5).set_delay(0.4)
-	_intro_embark = embark
-	await _embarked
-	embark.queue_free()
 
-	# Put it away, open the Collection, scroll to the bottom, then a second later The Fool goes in.
+## You put the card away (down out of view).
+func _card_put_away() -> void:
 	_intro_sway = false
 	var away := create_tween()
-	away.tween_property(_intro_card, "position", held.origin + Vector3(0.02, -0.3, 0.05), 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	away.tween_property(_intro_card, "position", HELD.origin + Vector3(0.02, -0.3, 0.05), 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	await away.finished
 	_intro_card.queue_free()
 	_intro_glow.queue_free()
+
+
+## Opens the Collection on the card's row (or the very bottom), waits a second, then adds the card.
+func _added_in_collection(id: String, to_bottom: bool) -> void:
 	_set_mode(Mode.COLLECTION)
+	hud.visible = true
 	await get_tree().create_timer(0.5).timeout
-	collection.scroll_to_row(collection.max_row())
+	if to_bottom:
+		collection.scroll_to_row(collection.max_row())
+	else:
+		collection.scroll_to_card(id)
 	await get_tree().create_timer(1.0).timeout
-	GameState.add_card("major_00")
-	collection.celebrate("major_00")
-	GameState.flags["fool_banner"] = true      # "Coin Flip unlocked" shows when you look back at the table
-	GameState.flags["intro_done"] = true
-	GameState.save_game()
-	mode = Mode.COLLECTION                      # control is yours
+	GameState.add_card(id)
+	collection.celebrate(id)
 
 
 var _intro_sway := false
@@ -618,10 +701,12 @@ func _run_screenshot_test(dir: String) -> void:
 	var coin_hit := world.pick(_to_viewport(_to_screen((world.current_station() as CoinFlipStation).coin.global_position)))
 	var man_hit := world.pick(_to_viewport(_to_screen(world.man.global_position + Vector3(0, 1.3, 0))))
 	print("PICK coin -> ", coin_hit.get("owner"), "   man -> ", man_hit.get("owner"))
+	await _spades_test(dir)
 	await _coin_test(dir)
 	_set_mode(Mode.COLLECTION)
 	await get_tree().create_timer(1.0).timeout
 	await _shot(dir, "4_collection")
+	await _tooltip_test(dir)
 	# buy-pop on the top row, then scroll to the bottom (Major Arcana pips must show)
 	collection._on_card_input(_fake_click(), "3_hearts")
 	await get_tree().create_timer(0.05).timeout
@@ -730,6 +815,65 @@ func _play_21_hand(st: TwentyOneStation) -> void:
 		await get_tree().process_frame
 		while st._busy:
 			await get_tree().process_frame
+
+
+## The 2 of Spades scene: a New Game player's 10th flip, start to finish.
+func _spades_test(dir: String) -> void:
+	GameState.debug = false
+	GameState.flags["coin_flips_total"] = 9
+	var before := GameState.get_copies("2_spades")
+	var st: CoinFlipStation = world.current_station()
+	st.on_action()                       # lean in
+	await get_tree().create_timer(0.9).timeout
+	st.on_action()                       # the 10th flip
+	while not bubble.is_talking():
+		await get_tree().process_frame
+	print("SPADES starts after the flip finished: flipping %s, mode %s" % [st.flipping, Mode.keys()[mode]])
+	await get_tree().create_timer(1.8).timeout
+	await _shot(dir, "2s_a_offer_at_coin")
+	bubble.advance()
+	while not bubble.is_talking():
+		await get_tree().process_frame
+	await get_tree().create_timer(1.2).timeout
+	await _shot(dir, "2s_b_bang_for_buck")
+	bubble.advance()
+	while not bubble.is_talking():
+		await get_tree().process_frame
+	await get_tree().create_timer(1.8).timeout
+	await _shot(dir, "2s_c_holding_spades")
+	bubble.advance()
+	while GameState.get_copies("2_spades") == before:
+		await get_tree().process_frame
+	await get_tree().create_timer(0.7).timeout
+	await _shot(dir, "2s_d_added")
+	print("SPADES copies %d -> %d, mode %s, playing %s, row %d" % [before, GameState.get_copies("2_spades"),
+			Mode.keys()[mode], GameState.playing, collection._row_index])
+	_set_mode(Mode.TABLE)
+	await get_tree().create_timer(0.6).timeout
+	GameState.debug = true
+
+
+## The Collection's hover panels: a few kinds side by side, then a real mouse hover.
+func _tooltip_test(dir: String) -> void:
+	GameState.add_card("6_cups")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.position = Vector2(30, 120)
+	_ui_root.add_child(row)
+	for id in ["2_spades", "2_cups", "6_cups", "2_diamonds", "k_wands"]:
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", UiKit.tooltip_style())
+		p.add_child(collection._tooltip_panel(id))
+		p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(p)
+	await get_tree().create_timer(0.3).timeout
+	await _shot(dir, "4d_tooltips")
+	row.queue_free()
+	var v: CardView = collection._views["2_spades"]
+	get_viewport().warp_mouse(v.get_global_rect().get_center())
+	await get_tree().create_timer(1.4).timeout
+	await _shot(dir, "4e_tooltip_hover")
+	get_viewport().warp_mouse(Vector2(5, 700))
 
 
 func _coin_test(dir: String) -> void:

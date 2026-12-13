@@ -124,6 +124,13 @@ func scroll_to_row(i: int) -> void:
 	_set_row(i)
 
 
+## Scrolls so the card's row is in view, one row down from the top where possible.
+func scroll_to_card(id: String) -> void:
+	var v: CardView = _views.get(id)
+	if v:
+		_set_row(roundi(v.get_parent().position.y / ROW_H) - 1)
+
+
 ## A card just added by the story (The Fool in the opening): a bigger pop and a glint.
 func celebrate(id: String) -> void:
 	var v: CardView = _views.get(id)
@@ -168,6 +175,7 @@ func _make_view(id: String) -> CardView:
 	var v := CardView.new(id, CARD)
 	v.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	v.gui_input.connect(_on_card_input.bind(id))
+	v.tooltip_builder = _tooltip_panel
 	_views[id] = v
 	return v
 
@@ -208,19 +216,81 @@ func _refresh_card(id: String) -> void:
 	v.tooltip_text = _tooltip(id, st, n)
 
 
-func _tooltip(id: String, st: CardView.State, n: int) -> String:
-	if st == CardView.State.HIDDEN:
-		return "Undiscovered card" + _buy_line(id)
+func _tooltip(id: String, st: CardView.State, _n: int) -> String:
+	return "?" if st == CardView.State.HIDDEN else str(Data.card(id).name)   # the panel itself is _tooltip_panel
+
+
+## The card's hover panel (inside the framed felt tooltip, UiKit.tooltip_style):
+##   card name -> what it modifies (Card Modifiers 'tooltip label') -> its value now, with units
+##   -> how to buy a copy -> collected pips at the bottom.
+func _tooltip_panel(id: String) -> Control:
 	var c := Data.card(id)
-	var lines := [str(c.name), "Copies: %d / %d" % [n, Data.max_copies(id)]]
-	var game := str(c.get("linked_game", ""))
-	if game != "" and game != "TBD":
-		lines.append("Game: " + (Data.game_name(game) if Data.games.has(game) else game))
-	if str(c.get("effect_summary", "")) != "":
-		lines.append(str(c.effect_summary))
-	if str(c.get("unlocks", "")) != "":
-		lines.append("Unlocks: " + str(c.unlocks).replace("game:", "").replace("pack:", "pack ").replace("_", " "))
-	return "\n".join(lines) + _buy_line(id)
+	var n := GameState.get_copies(id)
+	var known := GameState.is_discovered(id) or n > 0
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	v.custom_minimum_size = Vector2(230, 0)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	v.add_child(head)
+	if known:
+		head.add_child(UiKit.card_tag(id, 22))
+	head.add_child(UiKit.label(str(c.name) if known else "Undiscovered card", 20, UiKit.GOLD if known else UiKit.DIM))
+
+	if known:
+		var info := _modifies(id)
+		var what := UiKit.label(info[0], 15, UiKit.INK)
+		what.autowrap_mode = TextServer.AUTOWRAP_WORD
+		what.custom_minimum_size = Vector2(230, 0)
+		v.add_child(what)
+		if info[1] != "":
+			v.add_child(UiKit.label(info[1], 22, UiKit.GOLD if n > 0 else UiKit.DIM))
+	var buy := _buy_line(id).strip_edges()
+	if buy != "":
+		v.add_child(UiKit.label(buy, 12, UiKit.DIM))
+
+	var pips := HBoxContainer.new()
+	pips.add_theme_constant_override("separation", 4)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 2)
+	v.add_child(gap)
+	for i in Data.max_copies(id):
+		var p := ColorRect.new()
+		p.custom_minimum_size = Vector2(10, 10)
+		p.color = ModifierPanel.PIP_ON if i < n else ModifierPanel.PIP_OFF
+		pips.add_child(p)
+	pips.add_child(UiKit.label("  %d / %d collected" % [n, Data.max_copies(id)], 12, UiKit.DIM))
+	v.add_child(pips)
+	return v
+
+
+## [what the card modifies, its value now with units ("" = none)].
+func _modifies(id: String) -> Array:
+	var c := Data.card(id)
+	var n := GameState.get_copies(id)
+	for r in Data.card_modifiers:
+		if str(r.card_id) != id:
+			continue
+		var label := str(r.get("tooltip label", "")) if str(r.get("tooltip label", "")) != "" else str(r.get("name", r.stat))
+		if not r.get("active", false):
+			return [label, "Not in the game yet"]
+		if n == 0:
+			return [label, "Collect it to use it"]
+		var game := str(r.game)
+		var value := ModifierPanel.format_value(GameState.stat(game, str(r.stat)), str(r.get("format", "")))
+		if str(r.stat) == "auto_interval" and GameState.flags.get("coin_auto_off", false):
+			value = "Off (switched off)"
+		return [label, value]
+	# no Card Modifiers row: the card's own summary (a 6 gives dice; a Major unlocks something)
+	var text := str(c.get("effect_summary", ""))
+	if text == "" and str(c.get("unlocks", "")) != "":
+		text = "Unlocks " + str(c.unlocks).replace("game:", "").replace("pack:", "pack ").replace("_", " ")
+	if text == "":
+		text = "No effect yet"
+	if str(c.get("rank", "")) == "6" and str(c.get("linked_game", "")) == "dice":
+		return [text, ("%d %s" % [n, "die" if n == 1 else "dice"]) if n > 0 else "Collect it to use it"]
+	return [text, ""]
 
 
 func _buy_line(id: String) -> String:

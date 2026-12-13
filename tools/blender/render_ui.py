@@ -7,6 +7,8 @@ matching the 3D view's pixel size.
   collection_tray.png  the Card Collection's felt tray (like the dice tray, seen from above)
   scroll_track.png     the Collection's scroll rail (a groove in a wooden strip with brass caps)
   scroll_thumb.png     the brass slider that rides in it
+  tooltip_panel.png    a small framed felt panel for tooltips, used as a 9-slice. Saved already scaled 3x
+                       (nearest), because Godot draws a 9-slice's edges at the texture's own pixel size.
 """
 import math
 import os
@@ -24,6 +26,8 @@ TRAY = (407, 216)
 FRAME = 9
 TRACK = (10, 176)
 THUMB = (10, 18)
+TIP = (32, 32)
+TIP_FRAME = 5      # UiKit.TOOLTIP_MARGIN (21) = 7 px x 3: the frame plus the brass corners (6 px) and shadow
 
 
 def reset():
@@ -88,6 +92,22 @@ def lights():
     # light from the top-left (screen), so the frame throws a shadow onto the felt along its top and left
     sun.rotation_euler = (math.radians(-38), math.radians(-30), 0)
     bpy.context.scene.collection.objects.link(sun)
+
+
+def upscale(name, k=3):
+    """Nearest-neighbour upscale of a rendered PNG in place (Blender's own image API + numpy)."""
+    import numpy as np
+    path = os.path.join(OUT, name)
+    img = bpy.data.images.load(path)
+    w, h = img.size
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    big = px.repeat(k, axis=0).repeat(k, axis=1)
+    out = bpy.data.images.new(name + "_x", w * k, h * k, alpha=True)
+    out.pixels = big.ravel().tolist()
+    out.filepath_raw = path
+    out.file_format = "PNG"
+    out.save()
+    print("upscaled", name, w * k, h * k)
 
 
 def render(name, w, h):
@@ -157,7 +177,34 @@ def scroll_parts():
     render("scroll_thumb.png", w, h)
 
 
+def tooltip_panel():
+    reset()
+    lights()
+    w, h = TIP
+    f = TIP_FRAME
+    wood = material("Wood", image="wood_planks.png", rough=0.8, uv_scale=1 / 48)
+    felt = material("Felt", image="felt.png", rough=1.0, uv_scale=1 / 32)
+    trim = material("Trim", color=(0.12, 0.07, 0.04), rough=0.9)
+    brass = material("Brass", color=(0.78, 0.56, 0.2), rough=0.35, metal=0.5)
+    box("Felt", f - 1, f - 1, w - f + 1, h - f + 1, -1, 0, felt)
+    box("FrameB", 0, 0, w, f, 0, 5, wood, bevel=1.2)
+    box("FrameT", 0, h - f, w, h, 0, 5, wood, bevel=1.2)
+    box("FrameL", 0, f, f, h - f, 0, 5, wood, bevel=1.2)
+    box("FrameR", w - f, f, w, h - f, 0, 5, wood, bevel=1.2)
+    box("Lip", f, h - f - 1, w - f, h - f, 0, 0.4, trim)
+    for cx, cy in ((0, 0), (w - 6, 0), (0, h - 6), (w - 6, h - 6)):
+        box("Corner", cx, cy, cx + 6, cy + 6, 5, 5.6, brass, bevel=1)
+    render("tooltip_panel.png", w, h)
+    upscale("tooltip_panel.png")
+
+
 if __name__ == "__main__":
+    import sys
     os.makedirs(OUT, exist_ok=True)
-    collection_tray()
-    scroll_parts()
+    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if not only or "tray" in only:
+        collection_tray()
+    if not only or "scroll" in only:
+        scroll_parts()
+    if not only or "tooltip" in only:
+        tooltip_panel()

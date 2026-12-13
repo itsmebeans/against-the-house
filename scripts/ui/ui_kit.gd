@@ -9,6 +9,25 @@ const PANEL := Color(0.09, 0.06, 0.045, 0.92)
 const EDGE := Color(0.35, 0.22, 0.12)
 
 
+const TOOLTIP_TEX := preload("res://art/ui/tooltip_panel.png")
+const TOOLTIP_MARGIN := 21   # frame + brass corner + its shadow, in the (3x) texture - see tools/blender/render_ui.py
+
+
+## Tooltips sit in a little framed felt panel rendered in Blender (art/ui/tooltip_panel.png), as a 9-slice.
+static func tooltip_style() -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = TOOLTIP_TEX
+	s.texture_margin_left = TOOLTIP_MARGIN
+	s.texture_margin_right = TOOLTIP_MARGIN
+	s.texture_margin_top = TOOLTIP_MARGIN
+	s.texture_margin_bottom = TOOLTIP_MARGIN
+	s.content_margin_left = TOOLTIP_MARGIN
+	s.content_margin_right = TOOLTIP_MARGIN
+	s.content_margin_top = TOOLTIP_MARGIN - 2
+	s.content_margin_bottom = TOOLTIP_MARGIN - 2
+	return s
+
+
 static func make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font_size = 18
@@ -24,7 +43,7 @@ static func make_theme() -> Theme:
 	t.set_stylebox("pressed", "Button", button_style(Color(0.14, 0.09, 0.05)))
 	t.set_stylebox("disabled", "Button", button_style(Color(0.12, 0.09, 0.07)))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	t.set_stylebox("panel", "TooltipPanel", panel_style())
+	t.set_stylebox("panel", "TooltipPanel", tooltip_style())
 	t.set_color("font_color", "TooltipLabel", INK)
 	# drop-down lists (OptionButton) and toggles
 	t.set_stylebox("panel", "PopupMenu", panel_style(Color(0.09, 0.06, 0.045, 0.98)))
