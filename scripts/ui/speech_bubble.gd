@@ -11,6 +11,7 @@ var _lines: Array = []
 var _label: RichTextLabel
 var _more: Label
 var _typing: Tween
+var lines_shown := 0    # for the tests: Play (DEBUG) must never show one
 
 
 func _ready() -> void:
@@ -92,6 +93,7 @@ func _next() -> void:
 		italic.base_font = _label.get_theme_font("normal_font")
 		italic.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.24, 1), Vector2.ZERO)
 		_label.add_theme_font_override("italics_font", italic)
+	lines_shown += 1
 	_label.text = str(_lines.pop_front()).replace("<i>", "[i]").replace("</i>", "[/i]")
 	_label.visible_ratio = 0.0
 	_typing = create_tween()

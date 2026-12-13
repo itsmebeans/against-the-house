@@ -210,16 +210,14 @@ func _pose() -> void:
 
 
 ## Every flip counts (yours or automation's). After the 10th, he gives you the 2 of Spades
-## (main.gd plays it once the flip has finished; Play (DEBUG) skips the scene and just adds the card).
+## (main.gd plays it once the flip has finished). Play (DEBUG) has no scenes at all: nothing happens.
 func _count_story_flip() -> void:
+	if GameState.debug:
+		return
 	var total := int(GameState.flags.get("coin_flips_total", 0)) + 1
 	GameState.flags["coin_flips_total"] = total
 	if total >= 10 and not GameState.flags.get("spades_gift_done", false):
-		if GameState.debug:
-			GameState.flags["spades_gift_done"] = true
-			GameState.add_card("2_spades")
-		else:
-			GameState.flags["spades_gift_pending"] = true
+		GameState.flags["spades_gift_pending"] = true
 
 
 func _rest_pose() -> void:

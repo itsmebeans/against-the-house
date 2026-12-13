@@ -449,6 +449,8 @@ signal _embarked
 
 
 func _play_intro() -> void:
+	if GameState.debug:   # Play (DEBUG): no cutscenes
+		return
 	_set_mode(Mode.CUTSCENE, true)
 	world.man.position.z = Man.Z - 5.0          # out in the dark beyond the lamp
 	post.set_shader_parameter("fade", 1.0)
@@ -490,7 +492,7 @@ func _play_intro() -> void:
 ## your buck." -> he places the 2 of Spades -> you pick it up -> "The suit of strength..." -> you put it away
 ## -> the Collection opens and, a second later, the 2 of Spades goes in. Then control is yours again.
 func _maybe_start_story() -> void:
-	if not GameState.flags.get("spades_gift_pending", false) or not GameState.playing:
+	if GameState.debug or not GameState.flags.get("spades_gift_pending", false) or not GameState.playing:
 		return
 	if not (mode == Mode.TABLE or mode == Mode.FOCUS) or world.moving or bubble.is_talking():
 		return
@@ -702,6 +704,7 @@ func _run_screenshot_test(dir: String) -> void:
 	var man_hit := world.pick(_to_viewport(_to_screen(world.man.global_position + Vector3(0, 1.3, 0))))
 	print("PICK coin -> ", coin_hit.get("owner"), "   man -> ", man_hit.get("owner"))
 	await _spades_test(dir)
+	bubble.lines_shown = 0                # from here on it's Play (DEBUG): no lines should show
 	await _coin_test(dir)
 	_set_mode(Mode.COLLECTION)
 	await get_tree().create_timer(1.0).timeout
@@ -917,6 +920,8 @@ func _coin_test(dir: String) -> void:
 				GameState.currencies.cash - start, expect, v, GameState.stat("coin_flip", "payout_ratio"),
 				GameState.stat("coin_flip", "flip_time")])
 	await _automation_test(st)
+	print("DEBUG RUN: dialogue lines shown %d, 2 of Spades copies %d, story pending %s, mode %s" % [bubble.lines_shown,
+			GameState.get_copies("2_spades"), GameState.flags.get("spades_gift_pending", false), Mode.keys()[mode]])
 	st.leave_focus()
 	await get_tree().create_timer(0.6).timeout
 

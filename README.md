@@ -158,7 +158,7 @@ Every flip counts, yours or automation's (`coin_flips_total` flag). After the 10
 - It starts once that flip has finished and you're at the table or the coin, not in a menu. Your control and automation pause.
 - At the coin he says the Dialogue tab's `spades_offer` line. You back out to face him, he says `spades_give`, and places the card.
 - You pick it up, he says `spades_explain`, and you put it away. The Collection opens on the Spades row, and a second later the card goes in.
-- Play (DEBUG) skips the scene and just adds the card.
+- Play (DEBUG) has no dialogue or cutscenes at all. Flips there count for nothing and the card isn't given.
 - The card moments (place, pick up, put away, add in the Collection) are shared helpers, `_card_placed()` and the rest, so later scenes can reuse them.
 - `_card_picked_up(light, face)`: a dark card like The Fool needs the light (0.9); a white pip card needs less (0.35) and a dimmer face (0.6), or it glares.
 
