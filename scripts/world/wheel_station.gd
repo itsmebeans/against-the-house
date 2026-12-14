@@ -4,9 +4,10 @@ extends Station
 ## one every 10 degrees, and a leather flipper at the bottom (nearest you) catches them as they pass and
 ## points at the sliver you win. Click the wheel (or Space) to spin it.
 ## Slivers come from the Wheel Slivers tab: in order going round, each 1-3 widths of 10 degrees.
-## The spin is planned when it starts, in three parts: speeding up (spin_accel), full speed (spin_speed turns
-## a second) for spin_full seconds, then slowing (spin_decel) to a tick... tick... tick, coming to rest with
-## the flipper hanging free between two pegs. Wheel Speed (10 of Hearts) sets spin_full only. catch_chance of spins end with a peg caught on the flipper instead: it
+## The spin is planned when it starts, in three parts: smoothly speeding up (spin_accel), full speed
+## (spin_speed turns a second) for spin_full seconds, then smoothly slowing (spin_decel) to a tick... tick...
+## tick, coming to rest with the flipper hanging free between two pegs. Wheel Speed (10 of Hearts) shortens
+## speeding up and full speed; slowing down never changes. catch_chance of spins end with a peg caught on the flipper instead: it
 ## hangs there, then ticks over to the next sliver (catch_over_chance) or swings back - extra time on top.
 ## Modifiers: Green pays green_prize (10 of Spades), Brown brown_prize (10 of Diamonds) - a sliver's
 ## amount_stat; empty_slivers (10 of Clubs) removes Empty slivers, each widening its quadrant's Green. The flipper is pushed by the pegs geometrically and springs back
@@ -29,7 +30,10 @@ const FLIP_R0 := 0.013
 const FLIP_R1 := 0.0045
 const PEG_SIZE := 0.0045               # a peg's radius
 # the spin
-const DECEL_POW := 3.0                 # slowing down, speed falls as (1 - u)^3: fast, then a slow tick
+# Speeding up: speed = full x smoothstep(u), so it eases in and eases into full speed (covers half the
+# distance full speed would). Slowing down: speed = full x (1 - u)^3 (1 + 3u), which leaves full speed with
+# no jolt and ends in a long slow tail - tick... tick... tick (covers DECEL_SPAN of full speed's distance).
+const DECEL_SPAN := 0.4
 const HANG := 0.9                      # a caught peg hangs on the flipper this long...
 const RESOLVE := 0.7                   # ...then ticks over or swings back in this long
 const REST_W := Vector2(-3.3, -2.2)    # at rest, the next peg is this many degrees short of the flipper
@@ -253,8 +257,8 @@ func spin() -> void:
 	if cost > 0.0 and not GameState.spend("cash", cost):
 		float_text("Can't cover the spin", UiKit.BAD, POS + Vector3(0, 0.15, 0.3), 0.45)
 		return
-	# the three parts: speeding up and slowing down never change; Wheel Speed sets the time at full speed
-	var accel := maxf(GameState.stat(GAME, "spin_accel"), 0.05)
+	# the three parts: Wheel Speed sets speeding up and full speed; slowing down never changes
+	var accel := maxf(GameState.stat(GAME, "spin_accel"), 0.1)
 	var decel := maxf(GameState.stat(GAME, "spin_decel"), 0.5)
 	var full := maxf(GameState.stat(GAME, "spin_full"), 0.0)
 	var caught := randf() < GameState.stat(GAME, "catch_chance")
@@ -264,7 +268,7 @@ func spin() -> void:
 	var w := deg_to_rad(randf_range(CATCH_W.x, CATCH_W.y) if caught else randf_range(REST_W.x, REST_W.y))
 	# how far it would go at full speed, then nudged so a peg ends exactly where it should by the flipper;
 	# the speed is adjusted to match (by under 10 degrees over the whole spin)
-	var span := accel / 2.0 + full + decel / (DECEL_POW + 1.0)     # distance per unit of full speed
+	var span := accel / 2.0 + full + decel * DECEL_SPAN     # distance per unit of full speed
 	var raw := angle + GameState.stat(GAME, "spin_speed") * TAU * span
 	var stop := raw - fposmod(raw, WIDTH) + fposmod(w, WIDTH)
 	if caught:
@@ -295,12 +299,13 @@ func angle_at(t: float) -> float:
 	var f: float = p.full
 	var d: float = p.decel
 	if t <= a:
-		return p.from + v * t * t / (2.0 * a)                   # speeding up
+		var u: float = t / a                                    # speeding up (integral of smoothstep)
+		return p.from + v * a * (u * u * u - u * u * u * u / 2.0)
 	if t <= a + f:
 		return p.from + v * (a / 2.0 + t - a)                   # full speed
 	if t <= p.main:
 		var k: float = 1.0 - (t - a - f) / d                    # slowing down: tick... tick... tick
-		return p.from + v * (a / 2.0 + f + d / (DECEL_POW + 1.0) * (1.0 - pow(k, DECEL_POW + 1.0)))
+		return p.from + v * (a / 2.0 + f + d * (DECEL_SPAN - k * k * k * k + 0.6 * k * k * k * k * k))
 	if not p.caught:
 		return p.stop
 	var h: float = t - float(p.main)

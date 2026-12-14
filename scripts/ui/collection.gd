@@ -227,7 +227,13 @@ func _tooltip_panel(id: String) -> Control:
 	head.add_child(UiKit.label(str(c.name) if known else "Undiscovered card", 20,
 			UiKit.suit_ui_color(suit) if known and suit != "major" else (UiKit.GOLD if known else UiKit.DIM)))
 
-	if known:
+	var rows := _active_rows(id)
+	if known and rows.size() > 1:
+		# a card that changes more than one thing (10 of Hearts: speed-up and full-speed time): each, in turn
+		for r in rows:
+			v.add_child(_centred(UiKit.label(_row_label(r), 15, UiKit.INK), true))
+			v.add_child(_level_row_of(r, id))
+	elif known:
 		var info := _modifies(id)
 		v.add_child(_centred(UiKit.label(info[0], 15, UiKit.INK), true))
 		var levels := _level_row(id)
@@ -268,13 +274,20 @@ func _centred(l: Label, wrap := false) -> Label:
 ##   the current value (your highest level, or the white base with no copies) is the brightest; past ones are dimmed
 ## null if the card has no active Card Modifiers row.
 func _level_row(id: String) -> Control:
-	var row: Dictionary = {}
-	for r in Data.card_modifiers:
-		if str(r.card_id) == id and r.get("active", false):
-			row = r
-			break
-	if row.is_empty():
-		return null
+	var rows := _active_rows(id)
+	return _level_row_of(rows[0], id) if rows.size() > 0 else null
+
+
+## The card's active Card Modifiers rows, in spreadsheet order.
+func _active_rows(id: String) -> Array:
+	return Data.card_modifiers.filter(func(r): return str(r.card_id) == id and r.get("active", false))
+
+
+func _row_label(r: Dictionary) -> String:
+	return str(r.get("tooltip label", "")) if str(r.get("tooltip label", "")) != "" else str(r.get("name", r.stat))
+
+
+func _level_row_of(row: Dictionary, id: String) -> Control:
 	var fmt := str(row.get("format", ""))
 	var n := GameState.get_copies(id)
 	var h := HBoxContainer.new()

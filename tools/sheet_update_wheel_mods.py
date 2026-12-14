@@ -2,7 +2,7 @@
     python tools/sheet_update_wheel_mods.py  &&  python tools/export_data.py
 
 - Spin timing split into phases: spin_accel (speeding up), spin_full (full speed), spin_decel (slowing to a
-  stop). A caught peg adds its own time on top. 10 of Hearts sets spin_full only.
+  stop). A caught peg adds its own time on top. 10 of Hearts sets spin_accel and spin_full (two rows).
 - Wheel Slivers gets an amount_stat column: a sliver with one pays that stat instead of its amount
   (green = green_prize, 10 of Spades; brown = brown_prize, 10 of Diamonds).
 - 10 of Clubs: empty_slivers. Each one fewer removes an Empty1 and widens that quadrant's Green by 1.
@@ -23,11 +23,10 @@ def header(ws, first):
 # ---- base stats
 ws = wb["Game Stats"]
 rows = {(ws.cell(r, 1).value, ws.cell(r, 2).value): r for r in range(3, ws.max_row + 1)}
-stats = [("the_wheel", "spin_full", 9, "Seconds at full speed (10 of Hearts). A spin = spin_accel + this + "
-                                        "spin_decel; a catch adds 1.6s on top"),
-         ("the_wheel", "spin_accel", 0.5, "Seconds speeding up to full speed (the same at every Wheel Speed)"),
-         ("the_wheel", "spin_decel", 3.5, "Seconds slowing from full speed to a stop, ending tick-tick-tick "
-                                          "(the same at every Wheel Speed)"),
+stats = [("the_wheel", "spin_accel", 3, "Seconds smoothly speeding up to full speed (10 of Hearts)"),
+         ("the_wheel", "spin_full", 3, "Seconds at full speed (10 of Hearts)"),
+         ("the_wheel", "spin_decel", 5, "Seconds smoothly slowing from full speed to a stop, ending tick-tick-tick "
+                                        "(the same at every Wheel Speed). A catch adds 1.6s after it"),
          ("the_wheel", "spin_speed", 1.8, "Full speed, turns per second (nudged a little each spin so it lands where planned)"),
          ("the_wheel", "green_prize", 25, "What a Green sliver pays, $ (10 of Spades)"),
          ("the_wheel", "brown_prize", 1, "What a Brown sliver pays, Cardboard (10 of Diamonds)"),
@@ -43,18 +42,25 @@ for g, st, v, note in stats:
 # ---- modifiers
 ws = wb["Card Modifiers"]
 hr, h = header(ws, "card_id")
-mods = [("10_hearts", "spin_full", [9, 8, 7, 6, 5], "Seconds at full speed. Speeding up (spin_accel 0.5s) and "
-         "slowing down (spin_decel 3.5s) are added to it and never change", "Wheel Speed", "seconds",
-         "The Wheel: Full Speed Time"),
+mods = [("10_hearts", "spin_accel", [3, 2.5, 2, 1.5, 1], "Seconds speeding up to full speed (spins of 11 / 10 / 9 / "
+         "8 / 7s with spin_full and spin_decel 5s)", "Speed-up Time", "seconds", "The Wheel: Speed-up Time"),
+        ("10_hearts", "spin_full", [3, 2.5, 2, 1.5, 1], "Seconds at full speed. Slowing down (spin_decel 5s) never "
+         "changes", "Full Speed Time", "seconds", "The Wheel: Full Speed Time"),
         ("10_spades", "green_prize", [25, 50, 150, 250, 500], "What a Green sliver pays", "Green Payout", "cash",
          "The Wheel: Green Payout"),
         ("10_diamonds", "brown_prize", [1, 2, 3, 4, 5], "Cardboard a Brown sliver pays", "Brown Payout", "number",
          "The Wheel: Cardboard Payout"),
         ("10_clubs", "empty_slivers", [4, 3, 2, 1, 0], "Empty slivers left; each removed one becomes a width of "
          "its quadrant's Green (Green3 -> Green4)", "Empty Slivers", "number", "The Wheel: Empty Slivers")]
-at = {ws.cell(r, h["card_id"]).value: r for r in range(hr + 1, ws.max_row + 1)}
+# a card may have more than one row (one per stat); the 10 of Hearts' old single row becomes its first
+at = {(ws.cell(r, h["card_id"]).value, ws.cell(r, h["stat"]).value): r for r in range(hr + 1, ws.max_row + 1)}
+for r in range(hr + 1, ws.max_row + 1):
+    if ws.cell(r, h["card_id"]).value == "10_hearts" and ws.cell(r, h["stat"]).value in ("spin_time", "spin_full") \
+            and ("10_hearts", "spin_accel") not in at:
+        at.pop(("10_hearts", ws.cell(r, h["stat"]).value), None)
+        at[("10_hearts", "spin_accel")] = r
 for cid, st, levels, note, name, fmt, tip in mods:
-    r = at.get(cid) or ws.max_row + 1
+    r = at.get((cid, st)) or ws.max_row + 1
     vals = {"card_id": cid, "game": "the_wheel", "stat": st, "L0": levels[0], "L1": levels[1], "L2": levels[2],
             "L3": levels[3], "L4": levels[4], "active": "TRUE", "notes": note, "name": name, "format": fmt,
             "tooltip label": tip}
@@ -101,8 +107,8 @@ ws.cell(1, 1, "Wheel Slivers - the wheel's slivers in order going round. Widths 
 ws = wb["Decisions"]
 done = {ws.cell(r, 2).value for r in range(2, ws.max_row + 1)}
 d = ("2026-12-13", "The Wheel modifiers",
-     "10 of Hearts = Wheel Speed: full speed 9 / 8 / 7 / 6 / 5s (spins 13 / 12 / 11 / 10 / 9s). Speeding up (0.5s) "
-     "and slowing down (3.5s) never change. A catch adds 1.6s on top. 10 of Spades = Green $25/50/150/250/500. "
+     "10 of Hearts = Wheel Speed: speeding up 3 / 2.5 / 2 / 1.5 / 1s and full speed 3 / 2.5 / 2 / 1.5 / 1s; "
+     "slowing down is always 5s (spins 11 / 10 / 9 / 8 / 7s). A catch adds 1.6s on top. 10 of Spades = Green $25/50/150/250/500. "
      "10 of Diamonds = Brown 1-5 Cardboard (base changed from 5 to 1). 10 of Clubs = Empty slivers 4-0, each removed "
      "Empty widens its quadrant's Green to 4. No in-game tooltips for these.")
 rows_d = {ws.cell(r, 2).value: r for r in range(2, ws.max_row + 1)}

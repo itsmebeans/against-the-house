@@ -98,6 +98,8 @@ Your first card of a suit, pulled from a pack, plays a scene in the pack opening
 
 ### Card Collection
 
+The hover panel is live: gain a copy (or spend cardboard) while hovering a card and it updates on the spot (the new value, the next "?" revealed, the pips). A card with more than one Card Modifiers row (10 of Hearts) shows each row with its levels.
+
 Looking down (S) brings up a 3D tray: a mahogany-framed felt tray (`collection_tray.glb`, `build_props.py -- collection_tray`) that slides up in front of you.
 - The table's near edge stays at the top of the screen, and your cash sits in the gap between it and the tray.
 - The collection (`CollectionScreen`) is drawn into a texture on the tray's felt (`CollectionTray3D`, a SubViewport). The mouse is passed through to it, so clicking a card, the wheel, the scroll rail and Back work as before.
@@ -242,9 +244,9 @@ It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that pr
 
 Unlocked by the Wheel of Fortune (`major_10`). A wheel lies flat on the table (`the_wheel.glb`, `build_props.py -- the_wheel`).
 - **Spinning:** click the wheel (or Space) in the close-up to spin it. It costs `spin_cost` (0 = free). A spin has three parts:
-  - speeding up (`spin_accel`, 0.5s);
-  - full speed (`spin_speed`, 1.8 turns a second) for `spin_full` seconds (9s);
-  - slowing down (`spin_decel`, 3.5s): speed falls as (1 - u)^3, so it ends ticking from peg to peg, then lands.
+  - smoothly speeding up (`spin_accel`, 3s; speed follows a smoothstep, so there's no jolt at either end);
+  - full speed (`spin_speed`, 1.8 turns a second) for `spin_full` seconds (3s);
+  - smoothly slowing down (`spin_decel`, 5s): speed = full x (1 - u)^3 (1 + 3u). It leaves full speed with no jolt and ends in a long slow tail, ticking from peg to peg, then lands.
 - **Pegs and flipper:** 36 brass pegs stand on the rim, one every 10 degrees. A pinball-style flipper at the bottom (nearest you; round end at its pivot, tapering to a tip that points at the centre) is swung aside by each peg and springs back when the peg slips off its tip (a tick). Its collision in `wheel_station.gd` (`FLIP_*`, `PEG_SIZE`) matches the model. Where it points when the wheel stops is what you win.
 - **Catches:** `catch_chance` (25%) of spins end with a peg caught on the flipper. It hangs there, then ticks over to the next sliver (`catch_over_chance`, 50%) or swings back. A catch adds 1.6s on top of the spin.
   - A catch is always on the peg between two different slivers.
@@ -255,7 +257,7 @@ Unlocked by the Wheel of Fortune (`major_10`). A wheel lies flat on the table (`
   - Prizes are printed flat on the wheel, reading upright when they're at the arrow.
   - The face is painted by a shader from each point's angle round the centre, so every sliver is an exact wedge of 10 degrees x its widths, with even dividing lines. New slivers need no Blender work.
 - **Modifiers (the basic 10s).** No tooltips in the game: you see the slivers change and feel the spins get shorter.
-  - **10 of Hearts, Wheel Speed:** `spin_full` 9 / 8 / 7 / 6 / 5s at full speed, so spins of 13 / 12 / 11 / 10 / 9s. Speeding up and slowing down never change.
+  - **10 of Hearts, Wheel Speed:** two Card Modifiers rows. Speeding up (`spin_accel`) 3 / 2.5 / 2 / 1.5 / 1s and full speed (`spin_full`) 3 / 2.5 / 2 / 1.5 / 1s, so spins of 11 / 10 / 9 / 8 / 7s. Slowing down is always 5s.
   - **10 of Spades, Green payout:** $25 / 50 / 150 / 250 / 500.
   - **10 of Diamonds, Brown payout:** 1 / 2 / 3 / 4 / 5 Cardboard.
   - **10 of Clubs, Empty slivers:** 4 / 3 / 2 / 1 / 0. Each removed Empty widens the Green before it (Green3 to Green4), first quadrant first.

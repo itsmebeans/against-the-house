@@ -1948,17 +1948,17 @@
   {
    "card_id": "10_hearts",
    "game": "the_wheel",
-   "stat": "spin_full",
-   "L0": 9,
-   "L1": 8,
-   "L2": 7,
-   "L3": 6,
-   "L4": 5,
+   "stat": "spin_accel",
+   "L0": 3,
+   "L1": 2.5,
+   "L2": 2,
+   "L3": 1.5,
+   "L4": 1,
    "active": true,
-   "notes": "Seconds at full speed. Speeding up (spin_accel 0.5s) and slowing down (spin_decel 3.5s) are added to it and never change",
-   "name": "Wheel Speed",
+   "notes": "Seconds speeding up to full speed (spins of 11 / 10 / 9 / 8 / 7s with spin_full and spin_decel 5s)",
+   "name": "Speed-up Time",
    "format": "seconds",
-   "tooltip label": "The Wheel: Full Speed Time"
+   "tooltip label": "The Wheel: Speed-up Time"
   },
   {
    "card_id": "10_spades",
@@ -2004,6 +2004,21 @@
    "name": "Empty Slivers",
    "format": "number",
    "tooltip label": "The Wheel: Empty Slivers"
+  },
+  {
+   "card_id": "10_hearts",
+   "game": "the_wheel",
+   "stat": "spin_full",
+   "L0": 3,
+   "L1": 2.5,
+   "L2": 2,
+   "L3": 1.5,
+   "L4": 1,
+   "active": true,
+   "notes": "Seconds at full speed. Slowing down (spin_decel 5s) never changes",
+   "name": "Full Speed Time",
+   "format": "seconds",
+   "tooltip label": "The Wheel: Full Speed Time"
   }
  ],
  "game_stats": [
@@ -2154,8 +2169,8 @@
   {
    "game": "the_wheel",
    "stat": "spin_full",
-   "value": 9,
-   "notes": "Seconds at full speed (10 of Hearts). A spin = spin_accel + this + spin_decel; a catch adds 1.6s on top"
+   "value": 3,
+   "notes": "Seconds at full speed (10 of Hearts)"
   },
   {
    "game": "the_wheel",
@@ -2178,14 +2193,14 @@
   {
    "game": "the_wheel",
    "stat": "spin_accel",
-   "value": 0.5,
-   "notes": "Seconds speeding up to full speed (the same at every Wheel Speed)"
+   "value": 3,
+   "notes": "Seconds smoothly speeding up to full speed (10 of Hearts)"
   },
   {
    "game": "the_wheel",
    "stat": "spin_decel",
-   "value": 3.5,
-   "notes": "Seconds slowing from full speed to a stop, ending tick-tick-tick (the same at every Wheel Speed)"
+   "value": 5,
+   "notes": "Seconds smoothly slowing from full speed to a stop, ending tick-tick-tick (the same at every Wheel Speed). A catch adds 1.6s after it"
   },
   {
    "game": "the_wheel",

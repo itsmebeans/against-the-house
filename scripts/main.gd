@@ -18,6 +18,9 @@ var collection_tray: CollectionTray3D   # the 3D tray the collection is drawn on
 var _tip: PanelContainer                # the Collection's hover panel, on screen
 var _tip_id := ""
 var _tip_t := 0.0
+var _tip_shown := ""                     # the card the hover panel is showing
+var _tip_at := Vector2.ZERO              # where it was last placed (the mouse)
+var _tip_dirty := false
 var _tray_locked := false
 var forced_hover_card := ""
 var hover_pos_override := Vector2(-1, -1)   # tests: where the "mouse" is for hover checks               # a cutscene has the Collection tray: no hover panels, no input
@@ -47,6 +50,9 @@ func _ready() -> void:
 	GameState.game_won.connect(_on_won)
 	GameState.game_lost.connect(_on_lost)
 	GameState.card_changed.connect(_on_card_changed)
+	# the hover panel follows the game live: a copy gained (its value, the next "?" revealed), cardboard spent
+	GameState.card_changed.connect(func(_id, _n): _queue_tip_refresh())
+	GameState.currency_changed.connect(func(_id, _v): _queue_tip_refresh())
 	_debug_tag = UiKit.label("TEST RUN - not saving", 13, UiKit.BAD)
 	UiKit.anchor(_debug_tag, 1.0, 1.0, Vector2(-10, -6), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
 	_debug_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -499,9 +505,26 @@ func _update_collection_tip(delta: float) -> void:
 		_place_tip(get_viewport().get_mouse_position())
 
 
+func _queue_tip_refresh() -> void:
+	if not _tip_dirty:
+		_tip_dirty = true
+		_refresh_tip.call_deferred()
+
+
+## Rebuild the hover panel in place if one is up, so what it says is always current.
+func _refresh_tip() -> void:
+	_tip_dirty = false
+	if not is_instance_valid(_tip) or _tip.is_queued_for_deletion() or _tip_shown == "":
+		return
+	var at := _tip_at
+	show_collection_tip(_tip_shown)
+	_place_tip(at)
+
+
 func show_collection_tip(id: String) -> void:
 	if is_instance_valid(_tip):
 		_tip.queue_free()
+	_tip_shown = id
 	_tip = PanelContainer.new()
 	_tip.add_theme_stylebox_override("panel", UiKit.tooltip_style())
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -511,6 +534,7 @@ func show_collection_tip(id: String) -> void:
 
 
 func _place_tip(at: Vector2) -> void:
+	_tip_at = at
 	var vp := get_viewport().get_visible_rect().size
 	_tip.reset_size()
 	var p := at + Vector2(18, -_tip.size.y - 12)    # above-right of the mouse
@@ -1355,7 +1379,7 @@ func _run_wheel_test(dir: String) -> void:
 	stats["catch_chance"] = 0.0
 	var cash0: float = GameState.currencies.cash
 	st.spin()
-	for at in [[0.6, "w3_fast"], [10.5, "w4_slowing"], [12.0, "w5_ticking"]]:
+	for at in [[4.0, "w3_fast"], [7.5, "w4_slowing"], [9.8, "w5_ticking"]]:
 		while st._t < at[0]:
 			await get_tree().process_frame
 		await _shot(dir, at[1])
@@ -1427,10 +1451,38 @@ func _run_wheel_test(dir: String) -> void:
 	# the modifiers, a copy of each 10 at a time: the wheel's layout, prizes and timing at every level
 	stats["catch_chance"] = 0.0
 	Engine.time_scale = 1.0
+	var before := []
 	for lvl in 5:
+		if lvl == 1:
+			# the Collection's hover panel updates live: hover the 10 of Hearts, gain the copies, read it again
+			nav("down")
+			await get_tree().create_timer(0.8).timeout
+			nav("down")
+			await get_tree().create_timer(1.2).timeout
+			GameState.add_card("10_hearts")       # known first, so this shows a value changing and a "?" revealed
+			await get_tree().process_frame
+			show_collection_tip("10_hearts")
+			_place_tip(Vector2(900, 600))
+			await get_tree().process_frame
+			before = _label_texts(_tip)
+			await _shot(dir, "wt1_tip_before")
 		if lvl > 0:
 			for c in ["10_hearts", "10_spades", "10_diamonds", "10_clubs"]:
-				GameState.add_card(c)
+				if not (lvl == 1 and c == "10_hearts"):
+					GameState.add_card(c)
+		if lvl == 1:
+			GameState.add_card("10_hearts")       # its 2nd copy, while hovered
+			await get_tree().process_frame
+			await get_tree().process_frame
+			print("WHEEL tooltip live: before [%s] -> after [%s]" % [" | ".join(before), " | ".join(_label_texts(_tip))])
+			await _shot(dir, "wt2_tip_after")
+			_tip.queue_free()
+			GameState.copies["10_hearts"] = 1      # back in step with the other 10s for the level checks
+			GameState.card_changed.emit("10_hearts", 1)
+			nav("up")
+			await get_tree().create_timer(0.8).timeout
+			nav("up")
+			await get_tree().create_timer(1.2).timeout
 		await get_tree().process_frame
 		var widths: int = st.slivers.reduce(func(a, x): return a + x.widths, 0)
 		var empties: int = st.slivers.filter(func(x): return x.kind == "empty").size()
@@ -1456,6 +1508,22 @@ func _run_wheel_test(dir: String) -> void:
 			prev = st.angle
 			top = maxf(top, v)
 		var took := (Time.get_ticks_msec() - t0) / 1000.0
+		# smooth joins (speed just before / after each change of part) and the last ticks' spacing
+		var sp := func(tt: float) -> float: return (st.angle_at(tt + 0.002) - st.angle_at(tt - 0.002)) / 0.004 / TAU
+		var a_: float = plan.accel
+		var f_: float = plan.full
+		var joins := "start %.2f, into full %.2f/%.2f, into slowing %.2f/%.2f turns/s" % [sp.call(0.003),
+				sp.call(a_ - 0.01), sp.call(a_ + 0.01), sp.call(a_ + f_ - 0.01), sp.call(a_ + f_ + 0.01)]
+		var tick_t := []
+		var tt := float(plan.main) - 4.0
+		var last_peg := floori((st.angle_at(tt) - deg_to_rad(6.5)) / st.WIDTH)
+		while tt < float(plan.main):
+			var pg := floori((st.angle_at(tt) - deg_to_rad(6.5)) / st.WIDTH)
+			if pg != last_peg:
+				tick_t.append(snappedf(float(plan.main) - tt, 0.01))
+				last_peg = pg
+			tt += 0.005
+		print("WHEEL L%d joins: %s ; last ticks (seconds before rest): %s" % [lvl, joins, tick_t.slice(-6)])
 		print("WHEEL L%d: widths %d, empties %d, greens %s, green $%s, brown %s cardboard ; spin %.2fs (accel %.1f + full %.2f + decel %.1f = %.2f), full speed %.2f turns/s, landed %s free %s" % [
 				lvl, widths, empties, greens, green_pay, brown_pay, took, plan.accel, plan.full, plan.decel, plan.main,
 				plan.speed / TAU, st.slivers[st.last_sliver].kind, st.contact_angle(st.angle) == 0.0])
@@ -1472,6 +1540,15 @@ func _run_wheel_test(dir: String) -> void:
 	await get_tree().create_timer(1.0).timeout
 	await _shot(dir, "w9_table_after")
 	get_tree().quit()
+
+
+func _label_texts(n: Node) -> Array:
+	var out := []
+	if n is Label and n.text != "":
+		out.append(n.text)
+	for c in n.get_children():
+		out.append_array(_label_texts(c))
+	return out
 
 
 ## Controls: real key presses (W A S D and arrows) and the on-screen arrow buttons through every view,
