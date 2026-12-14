@@ -34,8 +34,7 @@ for r in range(hr + 1, ws.max_row + 1):
 
 ws = wb["Game Stats"]
 have = {(ws.cell(r, 1).value, ws.cell(r, 2).value) for r in range(3, ws.max_row + 1)}
-for row in [("the_wheel", "spin_time", 10, "Seconds from the push to the wheel coming to rest"),
-            ("the_wheel", "spin_cost", 0, "Cash to spin. 0 = free (the red slivers are the risk)"),
+for row in [("the_wheel", "spin_cost", 0, "Cash to spin. 0 = free (the red slivers are the risk)"),
             ("the_wheel", "catch_chance", 0.25, "Chance a spin ends with a peg caught on the flipper"),
             ("the_wheel", "catch_over_chance", 0.5, "When caught: chance it ticks over to the next sliver (else it swings back)")]:
     if (row[0], row[1]) not in have:

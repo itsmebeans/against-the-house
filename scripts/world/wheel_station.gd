@@ -5,9 +5,8 @@ extends Station
 ## points at the sliver you win. Click the wheel (or Space) to spin it.
 ## Slivers come from the Wheel Slivers tab: in order going round, each 1-3 widths of 10 degrees.
 ## The spin is planned when it starts, in three parts: speeding up (spin_accel), full speed (spin_speed turns
-## a second), then slowing (spin_decel) to a tick... tick... tick, coming to rest with the flipper hanging
-## free between two pegs. spin_time is the whole of it; Wheel Speed (10 of Hearts) shortens spin_time, so
-## only the full-speed part changes. catch_chance of spins end with a peg caught on the flipper instead: it
+## a second) for spin_full seconds, then slowing (spin_decel) to a tick... tick... tick, coming to rest with
+## the flipper hanging free between two pegs. Wheel Speed (10 of Hearts) sets spin_full only. catch_chance of spins end with a peg caught on the flipper instead: it
 ## hangs there, then ticks over to the next sliver (catch_over_chance) or swings back - extra time on top.
 ## Modifiers: Green pays green_prize (10 of Spades), Brown brown_prize (10 of Diamonds) - a sliver's
 ## amount_stat; empty_slivers (10 of Clubs) removes Empty slivers, each widening its quadrant's Green. The flipper is pushed by the pegs geometrically and springs back
@@ -254,10 +253,10 @@ func spin() -> void:
 	if cost > 0.0 and not GameState.spend("cash", cost):
 		float_text("Can't cover the spin", UiKit.BAD, POS + Vector3(0, 0.15, 0.3), 0.45)
 		return
-	# the three parts: speeding up and slowing down are fixed; full speed is whatever spin_time leaves
+	# the three parts: speeding up and slowing down never change; Wheel Speed sets the time at full speed
 	var accel := maxf(GameState.stat(GAME, "spin_accel"), 0.05)
 	var decel := maxf(GameState.stat(GAME, "spin_decel"), 0.5)
-	var full := maxf(GameState.stat(GAME, "spin_time") - accel - decel, 0.0)
+	var full := maxf(GameState.stat(GAME, "spin_full"), 0.0)
 	var caught := randf() < GameState.stat(GAME, "catch_chance")
 	var over := randf() < GameState.stat(GAME, "catch_over_chance")
 	var main := accel + full + decel

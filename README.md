@@ -243,7 +243,7 @@ It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that pr
 Unlocked by the Wheel of Fortune (`major_10`). A wheel lies flat on the table (`the_wheel.glb`, `build_props.py -- the_wheel`).
 - **Spinning:** click the wheel (or Space) in the close-up to spin it. It costs `spin_cost` (0 = free). A spin has three parts:
   - speeding up (`spin_accel`, 0.5s);
-  - full speed (`spin_speed`, 1.8 turns a second): whatever `spin_time` (13s) leaves over;
+  - full speed (`spin_speed`, 1.8 turns a second) for `spin_full` seconds (9s);
   - slowing down (`spin_decel`, 3.5s): speed falls as (1 - u)^3, so it ends ticking from peg to peg, then lands.
 - **Pegs and flipper:** 36 brass pegs stand on the rim, one every 10 degrees. A pinball-style flipper at the bottom (nearest you; round end at its pivot, tapering to a tip that points at the centre) is swung aside by each peg and springs back when the peg slips off its tip (a tick). Its collision in `wheel_station.gd` (`FLIP_*`, `PEG_SIZE`) matches the model. Where it points when the wheel stops is what you win.
 - **Catches:** `catch_chance` (25%) of spins end with a peg caught on the flipper. It hangs there, then ticks over to the next sliver (`catch_over_chance`, 50%) or swings back. A catch adds 1.6s on top of the spin.
@@ -255,7 +255,7 @@ Unlocked by the Wheel of Fortune (`major_10`). A wheel lies flat on the table (`
   - Prizes are printed flat on the wheel, reading upright when they're at the arrow.
   - The face is painted by a shader from each point's angle round the centre, so every sliver is an exact wedge of 10 degrees x its widths, with even dividing lines. New slivers need no Blender work.
 - **Modifiers (the basic 10s).** No tooltips in the game: you see the slivers change and feel the spins get shorter.
-  - **10 of Hearts, Wheel Speed:** `spin_time` 13 / 11 / 9 / 7 / 5s. Only full speed shrinks (9 / 7 / 5 / 3 / 1s).
+  - **10 of Hearts, Wheel Speed:** `spin_full` 9 / 8 / 7 / 6 / 5s at full speed, so spins of 13 / 12 / 11 / 10 / 9s. Speeding up and slowing down never change.
   - **10 of Spades, Green payout:** $25 / 50 / 150 / 250 / 500.
   - **10 of Diamonds, Brown payout:** 1 / 2 / 3 / 4 / 5 Cardboard.
   - **10 of Clubs, Empty slivers:** 4 / 3 / 2 / 1 / 0. Each removed Empty widens the Green before it (Green3 to Green4), first quadrant first.

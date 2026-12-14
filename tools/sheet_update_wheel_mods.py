@@ -1,9 +1,8 @@
 """The Wheel's modifiers: the four basic 10s (idempotent). Close Excel, then:
     python tools/sheet_update_wheel_mods.py  &&  python tools/export_data.py
 
-- Spin timing split into phases: spin_accel (speeding up), full speed, spin_decel (slowing to a stop).
-  spin_time is the total without a catch; full speed = spin_time - spin_accel - spin_decel.
-  A caught peg adds its own time on top. 10 of Hearts shortens spin_time (so only the full-speed part).
+- Spin timing split into phases: spin_accel (speeding up), spin_full (full speed), spin_decel (slowing to a
+  stop). A caught peg adds its own time on top. 10 of Hearts sets spin_full only.
 - Wheel Slivers gets an amount_stat column: a sliver with one pays that stat instead of its amount
   (green = green_prize, 10 of Spades; brown = brown_prize, 10 of Diamonds).
 - 10 of Clubs: empty_slivers. Each one fewer removes an Empty1 and widens that quadrant's Green by 1.
@@ -24,8 +23,8 @@ def header(ws, first):
 # ---- base stats
 ws = wb["Game Stats"]
 rows = {(ws.cell(r, 1).value, ws.cell(r, 2).value): r for r in range(3, ws.max_row + 1)}
-stats = [("the_wheel", "spin_time", 13, "Seconds from the push to the wheel coming to rest, without a catch "
-                                         "(speeding up + full speed + slowing down). 10 of Hearts shortens it"),
+stats = [("the_wheel", "spin_full", 9, "Seconds at full speed (10 of Hearts). A spin = spin_accel + this + "
+                                        "spin_decel; a catch adds 1.6s on top"),
          ("the_wheel", "spin_accel", 0.5, "Seconds speeding up to full speed (the same at every Wheel Speed)"),
          ("the_wheel", "spin_decel", 3.5, "Seconds slowing from full speed to a stop, ending tick-tick-tick "
                                           "(the same at every Wheel Speed)"),
@@ -44,9 +43,9 @@ for g, st, v, note in stats:
 # ---- modifiers
 ws = wb["Card Modifiers"]
 hr, h = header(ws, "card_id")
-mods = [("10_hearts", "spin_time", [13, 11, 9, 7, 5], "Seconds per spin (no catch). Only the full-speed part "
-         "shrinks: speeding up (0.5s) and slowing down (3.5s) stay the same", "Wheel Speed", "seconds",
-         "The Wheel: Spin Time"),
+mods = [("10_hearts", "spin_full", [9, 8, 7, 6, 5], "Seconds at full speed. Speeding up (spin_accel 0.5s) and "
+         "slowing down (spin_decel 3.5s) are added to it and never change", "Wheel Speed", "seconds",
+         "The Wheel: Full Speed Time"),
         ("10_spades", "green_prize", [25, 50, 150, 250, 500], "What a Green sliver pays", "Green Payout", "cash",
          "The Wheel: Green Payout"),
         ("10_diamonds", "brown_prize", [1, 2, 3, 4, 5], "Cardboard a Brown sliver pays", "Brown Payout", "number",
@@ -102,8 +101,8 @@ ws.cell(1, 1, "Wheel Slivers - the wheel's slivers in order going round. Widths 
 ws = wb["Decisions"]
 done = {ws.cell(r, 2).value for r in range(2, ws.max_row + 1)}
 d = ("2026-12-13", "The Wheel modifiers",
-     "10 of Hearts = Wheel Speed: spins 13 / 11 / 9 / 7 / 5s. Speeding up (0.5s) and slowing down (3.5s) are fixed; "
-     "only full speed shrinks (9 / 7 / 5 / 3 / 1s). A catch adds 1.6s on top. 10 of Spades = Green $25/50/150/250/500. "
+     "10 of Hearts = Wheel Speed: full speed 9 / 8 / 7 / 6 / 5s (spins 13 / 12 / 11 / 10 / 9s). Speeding up (0.5s) "
+     "and slowing down (3.5s) never change. A catch adds 1.6s on top. 10 of Spades = Green $25/50/150/250/500. "
      "10 of Diamonds = Brown 1-5 Cardboard (base changed from 5 to 1). 10 of Clubs = Empty slivers 4-0, each removed "
      "Empty widens its quadrant's Green to 4. No in-game tooltips for these.")
 rows_d = {ws.cell(r, 2).value: r for r in range(2, ws.max_row + 1)}
