@@ -39,6 +39,7 @@ var packs: Dictionary = {}
 var card_modifiers: Array = []
 ## Extras each game shows as locked until earned (Locked Modifiers tab): {game, id, name, unlocked_by, ...}
 var locked_modifiers: Array = []
+var wheel_slivers: Array = []     # The Wheel's slivers in order going round (Wheel Slivers tab)
 var game_stats: Dictionary = {}   # game_id -> {stat: float}
 var dialogue: Dictionary = {}     # trigger -> Array[String], in order
 
@@ -63,6 +64,7 @@ func load_data() -> void:
 	packs = d.get("packs", {})
 	card_modifiers = d.get("card_modifiers", [])
 	locked_modifiers = d.get("locked_modifiers", [])
+	wheel_slivers = d.get("wheel_slivers", [])
 	game_stats = {}
 	for row in d.get("game_stats", []):
 		var g: Dictionary = game_stats.get_or_add(str(row.game), {})

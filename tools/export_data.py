@@ -24,6 +24,7 @@ TABLES = {
     "Game Stats": ("game_stats", None),
     "Dialogue": ("dialogue", None),
     "Locked Modifiers": ("locked_modifiers", None),
+    "Wheel Slivers": ("wheel_slivers", None),
 }
 
 

@@ -462,6 +462,134 @@ def build_bones_counter():
     return [body, lever]
 
 
+# The Wheel: flat on the table. Keep these in step with scripts/world/wheel_station.gd.
+WHL_R = 0.30            # face radius (the slivers)
+WHL_RIM = 0.33          # rim outer radius
+WHL_FACE_Y = 0.0385     # face height above the table
+WHL_RIM_Y = 0.045       # rim top
+WHL_PEG_R = 0.315       # pegs stand on the rim, one per 10 degrees
+WHL_PEG_TOP = 0.075
+WHL_PIVOT = (0.0, 0.059, 0.36)   # the flipper's pivot, just outside the rim nearest you (+Z)
+WHL_FLIP_TIP = 0.268    # radius the arrow's point reaches (over the slivers)
+
+
+def _ring(bm, rin, rout, y0, y1, seg, mat):
+    """A flat ring (Godot coords, about the Y axis): top, bottom, inner and outer walls."""
+    def p(r, a, y):
+        return bm.verts.new(G(r * math.sin(a), y, r * math.cos(a)))
+    rows = []
+    for i in range(seg):
+        a = 2 * math.pi * i / seg
+        rows.append((p(rin, a, y0), p(rout, a, y0), p(rout, a, y1), p(rin, a, y1)))
+    made = []
+    for i in range(seg):
+        a, b = rows[i], rows[(i + 1) % seg]
+        for k in range(4):
+            f = bm.faces.new((a[k], b[k], b[(k + 1) % 4], a[(k + 1) % 4]))
+            f.material_index = mat
+            made.append(f)
+    bm.normal_update()
+    # outward normals: flip any of the ring's faces that points toward the ring's middle
+    for f in made:
+        c = f.calc_center_median()
+        n = f.normal
+        radial = Vector((c.x, c.y, 0))
+        if abs(n.z) > 0.5:
+            want = 1 if c.z > (y0 + y1) / 2 + 1e-6 else -1
+            if n.z * want < 0:
+                f.normal_flip()
+        else:
+            outer = radial.length > (rin + rout) / 2
+            if (n.dot(radial) > 0) != outer:
+                f.normal_flip()
+
+
+def build_wheel():
+    """WheelBase (plinth, flipper post), Wheel (underside, rim, pegs, hub - spins about its origin),
+    WheelFace (the slivers: polar UVs, u = angle / 360 from +Z, v = radius / WHL_R; Godot paints it)
+    and Flipper (origin at its pivot, pointing at the wheel's centre)."""
+    wood = material("TrayWood", image="tray_wood.png", rough=0.8)
+    brass = material("Brass", color=(0.78, 0.56, 0.2), rough=0.35, metal=0.6)
+    face = material("WheelFace", color=(0.2, 0.5, 0.25), rough=0.9)
+    leather = material("Flipper", color=(0.85, 0.1, 0.07), rough=0.6)
+
+    # base: a low plinth under the hub, and the flipper's post + bracket outside the rim
+    bm = bmesh.new()
+    gcyl(bm, (0, 0.011, 0), "y", 0.11, 0.022, 32, 0)
+    px, py, pz = WHL_PIVOT
+    gbox(bm, 0, 0.045, pz + 0.022, 0.034, 0.09, 0.03, 0, 8.0)                  # post
+    gbox(bm, 0, 0.09 + 0.004, pz + 0.014, 0.03, 0.008, 0.048, 0, 8.0)          # bracket over the pivot
+    gcyl(bm, (0, 0.078, pz), "y", 0.004, 0.03, 8, 1)                            # pin
+    reproject_uv(bm, 8.0)
+    base = new_obj("WheelBase", bm, (wood, brass))
+
+    # the wheel: underside disc, rim, pegs, hub
+    bm = bmesh.new()
+    gcyl(bm, (0, 0.03, 0), "y", WHL_RIM, 0.016, 72, 0)
+    reproject_uv(bm, 8.0)
+    _ring(bm, WHL_R, WHL_RIM, 0.038, WHL_RIM_Y, 72, 0)
+    reproject_uv(bm, 8.0)
+    _ring(bm, WHL_R - 0.002, WHL_R + 0.003, WHL_RIM_Y - 0.001, WHL_RIM_Y + 0.0015, 72, 1)   # brass bead round the face
+    for k in range(36):
+        a = math.radians(k * 10)
+        x, z = WHL_PEG_R * math.sin(a), WHL_PEG_R * math.cos(a)
+        gcyl(bm, (x, (WHL_RIM_Y + WHL_PEG_TOP) / 2, z), "y", 0.0045, WHL_PEG_TOP - WHL_RIM_Y, 8, 1)
+        cap = bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=4, radius=0.0055)
+        bmesh.ops.translate(bm, verts=cap["verts"], vec=G(x, WHL_PEG_TOP, z))
+        for f in {f for v in cap["verts"] for f in v.link_faces}:
+            f.material_index = 1
+    gcyl(bm, (0, WHL_FACE_Y + 0.006, 0), "y", 0.055, 0.012, 24, 1)              # hub
+    gcyl(bm, (0, WHL_FACE_Y + 0.016, 0), "y", 0.03, 0.01, 16, 1)
+    sph = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=0.016)
+    bmesh.ops.translate(bm, verts=sph["verts"], vec=G(0, WHL_FACE_Y + 0.022, 0))
+    for f in {f for v in sph["verts"] for f in v.link_faces}:
+        f.material_index = 1
+    wheel = new_obj("Wheel", bm, (wood, brass))
+
+    # the face: rings of quads with polar UVs (each quad has its own UVs, so the seam is clean)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+    seg, rings = 180, 4
+    radii = [0.05 + (WHL_R - 0.05) * i / rings for i in range(rings + 1)]
+    for i in range(seg):
+        a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+        for j in range(rings):
+            r0, r1 = radii[j], radii[j + 1]
+            pts = [(r0, a0), (r1, a0), (r1, a1), (r0, a1)]
+            vs = [bm.verts.new(G(r * math.sin(a), WHL_FACE_Y, r * math.cos(a))) for r, a in pts]
+            f = bm.faces.new(vs)
+            for loop, (r, a) in zip(f.loops, pts):
+                loop[uv].uv = (a / (2 * math.pi), r / WHL_R)
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)   # share corners; UVs stay per face
+    face_ob = new_obj("WheelFace", bm, (face,))
+
+    # the flipper: a leather strip that tapers to a point, pointing at the centre (-Z), on a brass collar
+    bm = bmesh.new()
+    # strip from the pivot to just inside the pegs (they slip off its end), then an arrowhead over the face
+    L = pz - 0.305
+    h = 0.016
+    w0, w1, head, tip = 0.012, 0.008, 0.026, pz - WHL_FLIP_TIP
+    pts = [(-w0 / 2, 0.006), (w0 / 2, 0.006), (w1 / 2, -L), (head / 2, -L), (0, -tip), (-head / 2, -L), (-w1 / 2, -L)]
+    top = [bm.verts.new(G(x, h / 2, z)) for x, z in pts]
+    bot = [bm.verts.new(G(x, -h / 2, z)) for x, z in pts]
+    bm.faces.new(top)
+    bm.faces.new(list(reversed(bot)))
+    n = len(pts)
+    for i in range(n):
+        bm.faces.new((bot[i], bot[(i + 1) % n], top[(i + 1) % n], top[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        f.material_index = 0
+    gcyl(bm, (0, 0, 0), "y", 0.008, h + 0.004, 10, 1)
+    flip = new_obj("Flipper", bm, (leather, brass))
+    flip.location = G(*WHL_PIVOT)
+    return [base, wheel, face_ob, flip]
+
+
 def main():
     reset()
     os.makedirs(OUT, exist_ok=True)
@@ -478,6 +606,7 @@ def main():
         "bones_tray": build_bones_tray,
         "bones_counter": build_bones_counter,
         "collection_tray": build_collection_tray,
+        "the_wheel": build_wheel,
     }
     # build only some:  blender ... --python build_props.py -- bones_tray
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

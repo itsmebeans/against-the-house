@@ -125,6 +125,8 @@ func rebuild_stations(keep_position := false) -> void:
 				s = DiceStation.new()
 			"twenty_one":
 				s = TwentyOneStation.new()
+			"the_wheel":
+				s = WheelStation.new()
 			_:
 				s = PlaceholderStation.new()
 		s.game_id = gid

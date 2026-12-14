@@ -55,6 +55,8 @@ func _ready() -> void:
 	var shots := _cmd_arg("shots")
 	if shots != "":
 		_run_screenshot_test(shots)
+	elif _cmd_arg("wheeltest") != "":
+		_run_wheel_test(_cmd_arg("wheeltest"))
 	elif _cmd_arg("navtest") != "":
 		_run_nav_test(_cmd_arg("navtest"))
 	elif _cmd_arg("dicetest") != "":
@@ -1325,6 +1327,102 @@ func _dice_flow(dir: String, st: DiceStation) -> void:
 
 
 ## Dice:  godot -- --dicetest=<folder> [--rolls=N]   (Play (DEBUG) start with every die, never saves)
+## The Wheel: shots through a spin and both kinds of catch, then fast spins checking the rules.
+func _run_wheel_test(dir: String) -> void:
+	GameState._nosave_arg = true
+	DirAccess.make_dir_recursive_absolute(dir)
+	_start_game(true)
+	GameState.saving_enabled = false
+	GameState.add_card("major_10")
+	await get_tree().create_timer(1.5).timeout
+	var idx := world.stations.find(world.stations.filter(func(s): return s is WheelStation)[0])
+	_jump_to(idx)
+	await get_tree().create_timer(1.8).timeout
+	var st: WheelStation = world.current_station()
+	await _shot(dir, "w1_table")
+	print("WHEEL slivers %d, widths %d: %s" % [st.slivers.size(), st.slivers.reduce(func(a, x): return a + x.widths, 0),
+			", ".join(st.slivers.map(func(x): return "%s%d" % [x.kind, x.widths]))])
+	nav("up")
+	await get_tree().create_timer(1.0).timeout
+	await _shot(dir, "w2_close_up")
+	var stats: Dictionary = Data.game_stats["the_wheel"]
+	stats["catch_chance"] = 0.0
+	var cash0: float = GameState.currencies.cash
+	st.spin()
+	for at in [[0.6, "w3_fast"], [6.0, "w4_slowing"], [8.7, "w5_ticking"]]:
+		while st._t < at[0]:
+			await get_tree().process_frame
+		await _shot(dir, at[1])
+	while st.spinning:
+		await get_tree().process_frame
+	await get_tree().create_timer(0.3).timeout
+	await _shot(dir, "w6_landed")
+	print("WHEEL spin 1: landed on %s (%s) after %.1fs, %d ticks, flipper free %s" % [st.slivers[st.last_sliver].kind,
+			st.last_result, st._t, st.ticks, st.contact_angle(st.angle) == 0.0])
+	# a catch, each way
+	stats["catch_chance"] = 1.0
+	for over in [1.0, 0.0]:
+		stats["catch_over_chance"] = over
+		st.spin()
+		while st._t < st._plan.main + 0.4:
+			await get_tree().process_frame
+		var bent: float = st._flip
+		var before := st.sliver_at(st.angle - deg_to_rad(10.0))    # what it's pointing at while caught
+		await _shot(dir, "w7_caught_" + ("over" if over > 0 else "back"))
+		while st.spinning:
+			await get_tree().process_frame
+		await get_tree().create_timer(0.4).timeout
+		await _shot(dir, "w8_after_" + ("over" if over > 0 else "back"))
+		print("WHEEL catch (%s): flipper bent %.0f deg while caught, landed %s, flipper free %s" % [
+				"over" if over > 0 else "back", rad_to_deg(bent), st.slivers[st.last_sliver].kind,
+				st.contact_angle(st.angle) == 0.0])
+	# many spins, fast
+	stats["catch_chance"] = 0.25
+	stats["catch_over_chance"] = 0.5
+	var n := int(_cmd_arg("spins")) if _cmd_arg("spins") != "" else 40
+	Engine.time_scale = 10.0
+	var counts := {}
+	var caught := 0
+	var overs := 0
+	var bad_pay := 0
+	var not_free := 0
+	var edge_ok := 0
+	for i in n:
+		var before_cur := GameState.currencies.duplicate()
+		st.spin()
+		var plan: Dictionary = st._plan
+		while st.spinning:
+			await get_tree().process_frame
+		var sl: Dictionary = st.slivers[st.last_sliver]
+		counts[sl.kind] = int(counts.get(sl.kind, 0)) + 1
+		if st.contact_angle(st.angle) != 0.0:
+			not_free += 1
+		if plan.caught:
+			caught += 1
+			if plan.over:
+				overs += 1
+			# ticking over / swinging back must change / keep the prize: the two sides of the caught peg differ
+			var side_a := st.sliver_at(float(plan.stop) - deg_to_rad(5.0))
+			var side_b := st.sliver_at(float(plan.stop) + deg_to_rad(5.0))
+			if side_a != side_b:
+				edge_ok += 1
+		var cur: String = sl.currency
+		var want: float = sl.amount
+		var got: float = GameState.get_currency(cur) - float(before_cur.get(cur, 0.0)) if cur != "" else 0.0
+		if cur != "" and want < 0.0:
+			want = -minf(-want, float(before_cur.get(cur, 0.0)))
+		if cur != "" and not is_equal_approx(got, want):
+			bad_pay += 1
+	Engine.time_scale = 1.0
+	print("WHEEL %d spins: %s ; caught %d (over %d), catches on a sliver edge %d/%d, flipper not free %d, payout mismatches %d" % [
+			n, counts, caught, overs, edge_ok, caught, not_free, bad_pay])
+	print("WHEEL cash %s -> %s" % [cash0, GameState.currencies.cash])
+	nav("down")
+	await get_tree().create_timer(1.0).timeout
+	await _shot(dir, "w9_table_after")
+	get_tree().quit()
+
+
 ## Controls: real key presses (W A S D and arrows) and the on-screen arrow buttons through every view,
 ## the man's glow and the Pack Shop only from the table.
 func _run_nav_test(dir: String) -> void:

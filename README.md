@@ -238,6 +238,25 @@ It ends with a Dice run: menu, tray view, one roll, then `N` extra rolls that pr
 - Dice roll on their own physics layer (2), so they and the tray walls never block clicks.
 - Physics bodies don't follow their parent when it moves. So when a variant flies on or off, or is parked, `DiceStation` re-sets each resting die to its own place (`_pin` / `_sync_pinned`). Rolling and choosing are blocked mid-switch. The Bones test switches back to Dice and rolls to check this.
 
+### The Wheel
+
+Unlocked by the Wheel of Fortune (`major_10`). A wheel lies flat on the table (`the_wheel.glb`, `build_props.py -- the_wheel`).
+- **Spinning:** click the wheel (or Space) in the close-up to spin it. It costs `spin_cost` (0 = free). It spins for `spin_time` (10s): fast, slowing until it ticks from peg to peg, then lands.
+- **Pegs and flipper:** 36 brass pegs stand on the rim, one every 10 degrees. A red arrow flipper at the bottom (nearest you) is pushed aside by each peg, and springs back when it slips past (a tick). Where the arrow points when the wheel stops is what you win.
+- **Catches:** `catch_chance` (25%) of spins end with a peg caught on the flipper. It hangs there, then ticks over to the next sliver (`catch_over_chance`, 50%) or swings back.
+  - A catch is always on the peg between two different slivers.
+  - The prize is picked first, by width (as fair as a free stop), and the catch is set on the right edge of it.
+- **Slivers:** the **Wheel Slivers** tab lists them in order going round, each 1-3 widths of 10 degrees (36 in all; any gap is empty). Columns: `kind`, `widths`, `currency` + `amount` (negative = lose), `color`, `label` (else the amount and the currency's icon).
+  - Base wheel: 4 x (Green 3 = $25, Brown 3 = 5 Cardboard, a Minor Arcana colour 1 = 1 of its currency, Empty 1, Red 1 = lose $5).
+  - Prizes are printed flat on the wheel, reading upright when they're at the arrow.
+  - The face is painted in Godot from the tab (polar UVs on `WheelFace`), so new slivers need no Blender work.
+- **Rules:** a loss never takes cash below 0. The wheel only animates while you're watching; the spin runs on its timer.
+- **Test:** `godot --path . -- --wheeltest=<folder> [--spins=N]`. It shoots one spin and a catch each way, then runs N fast spins checking:
+  - payouts;
+  - that the flipper is free at rest;
+  - the catch rate;
+  - that catches sit on sliver edges.
+
 ### Floating labels (all games)
 
 Score labels, hand totals, cost tags and pops made in a close-up only show while you're leaned in. They go away when you step back and come back when you lean in again.

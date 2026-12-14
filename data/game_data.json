@@ -1455,9 +1455,9 @@
    "rank": "10",
    "max_copies": 1,
    "linked_game": "",
-   "effect_summary": "",
+   "effect_summary": "Unlocks The Wheel",
    "unlocks": "game:the_wheel",
-   "status": "Planned"
+   "status": "Built"
   },
   "major_11": {
    "id": "major_11",
@@ -1652,9 +1652,9 @@
    "name": "The Wheel",
    "order": 7,
    "unlocked_by": "major_10",
-   "status": "Planned",
+   "status": "Built",
    "variant_of": "",
-   "notes": ""
+   "notes": "A wheel flat on the table. Click it (or Space) to spin; a flipper at the bottom catches the pegs and points at the sliver you win. Slivers: Wheel Slivers tab."
   },
   "roulette": {
    "id": "roulette",
@@ -2090,6 +2090,30 @@
    "stat": "returns_ante",
    "value": 0,
    "notes": "1 = paying out also gives the buy-in back. Game-wide rule: 0 (winnings only)"
+  },
+  {
+   "game": "the_wheel",
+   "stat": "spin_time",
+   "value": 10,
+   "notes": "Seconds from the push to the wheel coming to rest"
+  },
+  {
+   "game": "the_wheel",
+   "stat": "spin_cost",
+   "value": 0,
+   "notes": "Cash to spin. 0 = free (the red slivers are the risk)"
+  },
+  {
+   "game": "the_wheel",
+   "stat": "catch_chance",
+   "value": 0.25,
+   "notes": "Chance a spin ends with a peg caught on the flipper"
+  },
+  {
+   "game": "the_wheel",
+   "stat": "catch_over_chance",
+   "value": 0.5,
+   "notes": "When caught: chance it ticks over to the next sliver (else it swings back)"
   }
  ],
  "dialogue": [
@@ -2262,6 +2286,208 @@
    "unlocked_by": "TBD",
    "status": "Planned",
    "description": "Double the wager for exactly one more card."
+  }
+ ],
+ "wheel_slivers": [
+  {
+   "order": 1,
+   "kind": "green",
+   "widths": 3,
+   "currency": "cash",
+   "amount": 25,
+   "color": "2E8B3A",
+   "label": "$25",
+   "notes": "Win $25"
+  },
+  {
+   "order": 2,
+   "kind": "brown",
+   "widths": 3,
+   "currency": "cardboard",
+   "amount": 5,
+   "color": "5E3A1E",
+   "label": "",
+   "notes": "Win 5 Cardboard"
+  },
+  {
+   "order": 3,
+   "kind": "minor_cups",
+   "widths": 1,
+   "currency": "glass",
+   "amount": 1,
+   "color": "C738DB",
+   "label": "",
+   "notes": "Win 1 Glass (Cups colour)"
+  },
+  {
+   "order": 4,
+   "kind": "empty",
+   "widths": 1,
+   "currency": "",
+   "amount": 0,
+   "color": "1C1714",
+   "label": "",
+   "notes": "Nothing"
+  },
+  {
+   "order": 5,
+   "kind": "red",
+   "widths": 1,
+   "currency": "cash",
+   "amount": -5,
+   "color": "E8402A",
+   "label": "-$5",
+   "notes": "Lose $5"
+  },
+  {
+   "order": 6,
+   "kind": "green",
+   "widths": 3,
+   "currency": "cash",
+   "amount": 25,
+   "color": "2E8B3A",
+   "label": "$25",
+   "notes": "Win $25"
+  },
+  {
+   "order": 7,
+   "kind": "brown",
+   "widths": 3,
+   "currency": "cardboard",
+   "amount": 5,
+   "color": "5E3A1E",
+   "label": "",
+   "notes": "Win 5 Cardboard"
+  },
+  {
+   "order": 8,
+   "kind": "minor_swords",
+   "widths": 1,
+   "currency": "steel",
+   "amount": 1,
+   "color": "808594",
+   "label": "",
+   "notes": "Win 1 Steel (Swords colour)"
+  },
+  {
+   "order": 9,
+   "kind": "empty",
+   "widths": 1,
+   "currency": "",
+   "amount": 0,
+   "color": "1C1714",
+   "label": "",
+   "notes": "Nothing"
+  },
+  {
+   "order": 10,
+   "kind": "red",
+   "widths": 1,
+   "currency": "cash",
+   "amount": -5,
+   "color": "E8402A",
+   "label": "-$5",
+   "notes": "Lose $5"
+  },
+  {
+   "order": 11,
+   "kind": "green",
+   "widths": 3,
+   "currency": "cash",
+   "amount": 25,
+   "color": "2E8B3A",
+   "label": "$25",
+   "notes": "Win $25"
+  },
+  {
+   "order": 12,
+   "kind": "brown",
+   "widths": 3,
+   "currency": "cardboard",
+   "amount": 5,
+   "color": "5E3A1E",
+   "label": "",
+   "notes": "Win 5 Cardboard"
+  },
+  {
+   "order": 13,
+   "kind": "minor_pentacles",
+   "widths": 1,
+   "currency": "blood",
+   "amount": 1,
+   "color": "9E1A1F",
+   "label": "",
+   "notes": "Win 1 Blood (Pentacles colour)"
+  },
+  {
+   "order": 14,
+   "kind": "empty",
+   "widths": 1,
+   "currency": "",
+   "amount": 0,
+   "color": "1C1714",
+   "label": "",
+   "notes": "Nothing"
+  },
+  {
+   "order": 15,
+   "kind": "red",
+   "widths": 1,
+   "currency": "cash",
+   "amount": -5,
+   "color": "E8402A",
+   "label": "-$5",
+   "notes": "Lose $5"
+  },
+  {
+   "order": 16,
+   "kind": "green",
+   "widths": 3,
+   "currency": "cash",
+   "amount": 25,
+   "color": "2E8B3A",
+   "label": "$25",
+   "notes": "Win $25"
+  },
+  {
+   "order": 17,
+   "kind": "brown",
+   "widths": 3,
+   "currency": "cardboard",
+   "amount": 5,
+   "color": "5E3A1E",
+   "label": "",
+   "notes": "Win 5 Cardboard"
+  },
+  {
+   "order": 18,
+   "kind": "minor_wands",
+   "widths": 1,
+   "currency": "karma",
+   "amount": 1,
+   "color": "5C6BF5",
+   "label": "",
+   "notes": "Win 1 Karma (Wands colour)"
+  },
+  {
+   "order": 19,
+   "kind": "empty",
+   "widths": 1,
+   "currency": "",
+   "amount": 0,
+   "color": "1C1714",
+   "label": "",
+   "notes": "Nothing"
+  },
+  {
+   "order": 20,
+   "kind": "red",
+   "widths": 1,
+   "currency": "cash",
+   "amount": -5,
+   "color": "E8402A",
+   "label": "-$5",
+   "notes": "Lose $5"
   }
  ]
 }
