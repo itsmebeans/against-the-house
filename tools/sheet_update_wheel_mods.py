@@ -24,7 +24,7 @@ def header(ws, first):
 # ---- base stats
 ws = wb["Game Stats"]
 rows = {(ws.cell(r, 1).value, ws.cell(r, 2).value): r for r in range(3, ws.max_row + 1)}
-stats = [("the_wheel", "spin_time", 10, "Seconds from the push to the wheel coming to rest, without a catch "
+stats = [("the_wheel", "spin_time", 13, "Seconds from the push to the wheel coming to rest, without a catch "
                                          "(speeding up + full speed + slowing down). 10 of Hearts shortens it"),
          ("the_wheel", "spin_accel", 0.5, "Seconds speeding up to full speed (the same at every Wheel Speed)"),
          ("the_wheel", "spin_decel", 3.5, "Seconds slowing from full speed to a stop, ending tick-tick-tick "
@@ -44,7 +44,7 @@ for g, st, v, note in stats:
 # ---- modifiers
 ws = wb["Card Modifiers"]
 hr, h = header(ws, "card_id")
-mods = [("10_hearts", "spin_time", [10, 8.5, 7, 5.5, 4], "Seconds per spin (no catch). Only the full-speed part "
+mods = [("10_hearts", "spin_time", [13, 11, 9, 7, 5], "Seconds per spin (no catch). Only the full-speed part "
          "shrinks: speeding up (0.5s) and slowing down (3.5s) stay the same", "Wheel Speed", "seconds",
          "The Wheel: Spin Time"),
         ("10_spades", "green_prize", [25, 50, 150, 250, 500], "What a Green sliver pays", "Green Payout", "cash",
@@ -102,11 +102,14 @@ ws.cell(1, 1, "Wheel Slivers - the wheel's slivers in order going round. Widths 
 ws = wb["Decisions"]
 done = {ws.cell(r, 2).value for r in range(2, ws.max_row + 1)}
 d = ("2026-12-13", "The Wheel modifiers",
-     "10 of Hearts = Wheel Speed: spins 10 / 8.5 / 7 / 5.5 / 4s. Speeding up (0.5s) and slowing down (3.5s) are fixed; "
-     "only full speed shrinks (6 / 4.5 / 3 / 1.5 / 0s). A catch adds 1.6s on top. 10 of Spades = Green $25/50/150/250/500. "
+     "10 of Hearts = Wheel Speed: spins 13 / 11 / 9 / 7 / 5s. Speeding up (0.5s) and slowing down (3.5s) are fixed; "
+     "only full speed shrinks (9 / 7 / 5 / 3 / 1s). A catch adds 1.6s on top. 10 of Spades = Green $25/50/150/250/500. "
      "10 of Diamonds = Brown 1-5 Cardboard (base changed from 5 to 1). 10 of Clubs = Empty slivers 4-0, each removed "
      "Empty widens its quadrant's Green to 4. No in-game tooltips for these.")
-if d[1] not in done:
+rows_d = {ws.cell(r, 2).value: r for r in range(2, ws.max_row + 1)}
+if d[1] in rows_d:
+    ws.cell(rows_d[d[1]], 3, d[2])
+else:
     ws.append(list(d))
 wb.save(X)
 print("updated", X)

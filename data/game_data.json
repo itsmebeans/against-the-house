@@ -1949,11 +1949,11 @@
    "card_id": "10_hearts",
    "game": "the_wheel",
    "stat": "spin_time",
-   "L0": 10,
-   "L1": 8.5,
-   "L2": 7,
-   "L3": 5.5,
-   "L4": 4,
+   "L0": 13,
+   "L1": 11,
+   "L2": 9,
+   "L3": 7,
+   "L4": 5,
    "active": true,
    "notes": "Seconds per spin (no catch). Only the full-speed part shrinks: speeding up (0.5s) and slowing down (3.5s) stay the same",
    "name": "Wheel Speed",
@@ -2154,7 +2154,7 @@
   {
    "game": "the_wheel",
    "stat": "spin_time",
-   "value": 10,
+   "value": 13,
    "notes": "Seconds from the push to the wheel coming to rest, without a catch (speeding up + full speed + slowing down). 10 of Hearts shortens it"
   },
   {

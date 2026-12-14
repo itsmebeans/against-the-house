@@ -1355,7 +1355,7 @@ func _run_wheel_test(dir: String) -> void:
 	stats["catch_chance"] = 0.0
 	var cash0: float = GameState.currencies.cash
 	st.spin()
-	for at in [[0.6, "w3_fast"], [6.0, "w4_slowing"], [8.7, "w5_ticking"]]:
+	for at in [[0.6, "w3_fast"], [10.5, "w4_slowing"], [12.0, "w5_ticking"]]:
 		while st._t < at[0]:
 			await get_tree().process_frame
 		await _shot(dir, at[1])
