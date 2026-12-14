@@ -54,11 +54,11 @@ if "Wheel Slivers" not in wb.sheetnames:
               ("wands", "karma", "5C6BF5")]
     order = 1
     for suit, cur, col in minors:
-        for row in [("green", 3, "cash", 25, "2E8B3A", "$25", "Win $25"),
-                    ("brown", 3, "cardboard", 5, "5E3A1E", "", "Win 5 Cardboard"),
+        for row in [("green", 3, "cash", 25, "2E8B3A", "", "Win $25"),
+                    ("brown", 3, "cardboard", 1, "5E3A1E", "", "Win 1 Cardboard"),
                     ("minor_" + suit, 1, cur, 1, col, "", "Win 1 %s (%s colour)" % (cur.capitalize(), suit.capitalize())),
                     ("empty", 1, "", 0, "1C1714", "", "Nothing"),
-                    ("red", 1, "cash", -5, "E8402A", "-$5", "Lose $5")]:
+                    ("red", 1, "cash", -5, "E8402A", "", "Lose $5")]:
             ws.append([order, row[0], row[1], row[2], row[3], row[4], row[5], row[6]])
             order += 1
     for col, w in zip("ABCDEFGH", (7, 16, 8, 11, 8, 9, 8, 34)):

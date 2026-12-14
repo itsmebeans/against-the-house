@@ -1424,6 +1424,50 @@ func _run_wheel_test(dir: String) -> void:
 	print("WHEEL %d spins: %s ; caught %d (over %d), catches on a sliver edge %d/%d, flipper not free %d, payout mismatches %d" % [
 			n, counts, caught, overs, edge_ok, caught, not_free, bad_pay])
 	print("WHEEL cash %s -> %s" % [cash0, GameState.currencies.cash])
+	# the modifiers, a copy of each 10 at a time: the wheel's layout, prizes and timing at every level
+	stats["catch_chance"] = 0.0
+	Engine.time_scale = 1.0
+	for lvl in 5:
+		if lvl > 0:
+			for c in ["10_hearts", "10_spades", "10_diamonds", "10_clubs"]:
+				GameState.add_card(c)
+		await get_tree().process_frame
+		var widths: int = st.slivers.reduce(func(a, x): return a + x.widths, 0)
+		var empties: int = st.slivers.filter(func(x): return x.kind == "empty").size()
+		var greens: Array = st.slivers.filter(func(x): return x.kind == "green").map(func(x): return x.widths)
+		var green_pay: float = st.slivers.filter(func(x): return x.kind == "green")[0].amount
+		var brown_pay: float = st.slivers.filter(func(x): return x.kind == "brown")[0].amount
+		var camt := world.camera.global_transform
+		world.camera.global_transform = Transform3D(Basis.from_euler(Vector3(-PI / 2, 0, 0)), st.global_position + WheelStation.POS + Vector3(0, 0.62, 0))
+		await get_tree().create_timer(0.3).timeout
+		await _shot(dir, "wl%d_top_down" % lvl)
+		world.camera.global_transform = camt
+		# time a plain spin (real time) and check the parts
+		var t0 := Time.get_ticks_msec()
+		st.spin()
+		var plan: Dictionary = st._plan
+		var top := 0.0
+		var prev := st.angle
+		var at_full := 0.0
+		while st.spinning:
+			await get_tree().process_frame
+			var dt := get_process_delta_time()
+			var v := (st.angle - prev) / maxf(dt, 0.001)
+			prev = st.angle
+			top = maxf(top, v)
+		var took := (Time.get_ticks_msec() - t0) / 1000.0
+		print("WHEEL L%d: widths %d, empties %d, greens %s, green $%s, brown %s cardboard ; spin %.2fs (accel %.1f + full %.2f + decel %.1f = %.2f), full speed %.2f turns/s, landed %s free %s" % [
+				lvl, widths, empties, greens, green_pay, brown_pay, took, plan.accel, plan.full, plan.decel, plan.main,
+				plan.speed / TAU, st.slivers[st.last_sliver].kind, st.contact_angle(st.angle) == 0.0])
+	# a caught spin at the fastest speed: the catch is extra time
+	stats["catch_chance"] = 1.0
+	var t1 := Time.get_ticks_msec()
+	st.spin()
+	var cplan: Dictionary = st._plan
+	while st.spinning:
+		await get_tree().process_frame
+	print("WHEEL L4 caught: %.2fs (main %.2f + catch %.2f)" % [(Time.get_ticks_msec() - t1) / 1000.0, cplan.main, cplan.total - cplan.main])
+	stats["catch_chance"] = 0.25
 	nav("down")
 	await get_tree().create_timer(1.0).timeout
 	await _shot(dir, "w9_table_after")

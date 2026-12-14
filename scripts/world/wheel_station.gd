@@ -4,10 +4,13 @@ extends Station
 ## one every 10 degrees, and a leather flipper at the bottom (nearest you) catches them as they pass and
 ## points at the sliver you win. Click the wheel (or Space) to spin it.
 ## Slivers come from the Wheel Slivers tab: in order going round, each 1-3 widths of 10 degrees.
-## The spin is planned when it starts: about six turns over spin_time seconds, fast then slowing to a
-## tick... tick... tick, coming to rest with the flipper hanging free between two pegs. catch_chance of spins
-## end with a peg caught on the flipper instead: it hangs there, then ticks over to the next sliver
-## (catch_over_chance) or swings back. The flipper is pushed by the pegs geometrically and springs back
+## The spin is planned when it starts, in three parts: speeding up (spin_accel), full speed (spin_speed turns
+## a second), then slowing (spin_decel) to a tick... tick... tick, coming to rest with the flipper hanging
+## free between two pegs. spin_time is the whole of it; Wheel Speed (10 of Hearts) shortens spin_time, so
+## only the full-speed part changes. catch_chance of spins end with a peg caught on the flipper instead: it
+## hangs there, then ticks over to the next sliver (catch_over_chance) or swings back - extra time on top.
+## Modifiers: Green pays green_prize (10 of Spades), Brown brown_prize (10 of Diamonds) - a sliver's
+## amount_stat; empty_slivers (10 of Clubs) removes Empty slivers, each widening its quadrant's Green. The flipper is pushed by the pegs geometrically and springs back
 ## when one slips past it (a "tick"). The wheel is only animated while watched; the spin runs on its timer.
 ## Model: art/models/the_wheel.glb (tools/blender/build_props.py, WHL_* constants - keep in step).
 
@@ -27,7 +30,7 @@ const FLIP_R0 := 0.013
 const FLIP_R1 := 0.0045
 const PEG_SIZE := 0.0045               # a peg's radius
 # the spin
-const TURNS := Vector2(5.5, 7.0)
+const DECEL_POW := 3.0                 # slowing down, speed falls as (1 - u)^3: fast, then a slow tick
 const HANG := 0.9                      # a caught peg hangs on the flipper this long...
 const RESOLVE := 0.7                   # ...then ticks over or swings back in this long
 const REST_W := Vector2(-3.3, -2.2)    # at rest, the next peg is this many degrees short of the flipper
@@ -55,6 +58,7 @@ var _plan := {}
 var _flip := 0.0
 var _flip_v := 0.0
 var _contact_prev := 0.0
+var _layout := ""                      # what the slivers were built from (rebuilt when it changes)
 
 
 func _ready() -> void:
@@ -71,20 +75,59 @@ func _ready() -> void:
 	angle = WIDTH * randi_range(0, WIDTHS - 1) + fposmod(deg_to_rad(randf_range(REST_W.x, REST_W.y)), WIDTH)
 	_pose()
 	Data.reloaded.connect(_build_slivers)
+	GameState.card_changed.connect(func(_id, _n): _refresh_slivers())
+	GameState.state_reset.connect(_refresh_slivers)
+
+
+## Rebuild the slivers if a modifier changed them (after the spin, if one is going).
+func _refresh_slivers() -> void:
+	if not spinning and _layout_key() != _layout:
+		_build_slivers()
 
 
 # ------------------------------------------------------------------ the slivers
+func _layout_key() -> String:
+	return "%s/%s/%s" % [GameState.stat(GAME, "green_prize"), GameState.stat(GAME, "brown_prize"),
+			GameState.stat(GAME, "empty_slivers")]
+
+
 func _build_slivers() -> void:
+	_layout = _layout_key()
+	var rows: Array = []
+	for row in Data.wheel_slivers:
+		var amount := float(row.get("amount", 0))
+		var from := str(row.get("amount_stat", ""))
+		if from != "":
+			amount = GameState.stat(GAME, from)
+		rows.append({"kind": str(row.get("kind", "")), "widths": int(row.get("widths", 1)),
+				"currency": str(row.get("currency", "")), "amount": amount,
+				"color": Color.html(str(row.get("color", "1C1714"))), "label": str(row.get("label", ""))})
+	# Empty Slivers (10 of Clubs): remove Empties from the first quadrant on, each one's width going to the
+	# Green before it (Green3 -> Green4)
+	var empties := rows.filter(func(r): return r.kind == "empty").size()
+	var remove := maxi(empties - int(GameState.stat(GAME, "empty_slivers")), 0)
+	var k := 0
+	while remove > 0 and k < rows.size():
+		if rows[k].kind == "empty":
+			var g := k - 1
+			while g >= 0 and rows[g].kind != "green":
+				g -= 1
+			if g >= 0:
+				rows[g].widths += rows[k].widths
+				rows.remove_at(k)
+				remove -= 1
+				continue
+		k += 1
 	slivers.clear()
 	_of_width.clear()
 	var at := 0
-	for row in Data.wheel_slivers:
-		var w := clampi(int(row.get("widths", 1)), 1, WIDTHS - at)
-		if w <= 0:
+	for row in rows:
+		var w := clampi(row.widths, 1, WIDTHS - at)
+		if at >= WIDTHS:
 			break
-		slivers.append({"kind": str(row.get("kind", "")), "start": at, "widths": w,
-				"currency": str(row.get("currency", "")), "amount": float(row.get("amount", 0)),
-				"color": Color.html(str(row.get("color", "1C1714"))), "label": str(row.get("label", ""))})
+		row["start"] = at
+		row["widths"] = w
+		slivers.append(row)
 		for i in w:
 			_of_width.append(slivers.size() - 1)
 		at += w
@@ -158,8 +201,9 @@ func _build_labels() -> void:
 		slot.position = Vector3(sin(phi) * r, FACE_Y + 0.0012, cos(phi) * r)
 		face.add_child(slot)
 		var size := 1.0 if wide else 0.72
-		if s.label != "":
-			slot.add_child(_flat_label(s.label, size))
+		if s.label != "" or s.currency == "cash":
+			var text: String = s.label if s.label != "" else ("-" if s.amount < 0.0 else "") + "$" + Data.format_amount(absf(s.amount))
+			slot.add_child(_flat_label(text, size))
 		else:
 			var n := _flat_label(Data.format_amount(absf(s.amount)), size)
 			var icon := _flat_icon(s.currency, 0.034 * size / 0.6 if not wide else 0.042)
@@ -210,13 +254,19 @@ func spin() -> void:
 	if cost > 0.0 and not GameState.spend("cash", cost):
 		float_text("Can't cover the spin", UiKit.BAD, POS + Vector3(0, 0.15, 0.3), 0.45)
 		return
-	var total := maxf(GameState.stat(GAME, "spin_time"), 2.0)
+	# the three parts: speeding up and slowing down are fixed; full speed is whatever spin_time leaves
+	var accel := maxf(GameState.stat(GAME, "spin_accel"), 0.05)
+	var decel := maxf(GameState.stat(GAME, "spin_decel"), 0.5)
+	var full := maxf(GameState.stat(GAME, "spin_time") - accel - decel, 0.0)
 	var caught := randf() < GameState.stat(GAME, "catch_chance")
 	var over := randf() < GameState.stat(GAME, "catch_over_chance")
-	var main := total - (HANG + RESOLVE if caught else 0.0)
+	var main := accel + full + decel
+	var total := main + (HANG + RESOLVE if caught else 0.0)
 	var w := deg_to_rad(randf_range(CATCH_W.x, CATCH_W.y) if caught else randf_range(REST_W.x, REST_W.y))
-	# about six turns, then nudged so a peg ends exactly where it should relative to the flipper
-	var raw := angle + randf_range(TURNS.x, TURNS.y) * TAU
+	# how far it would go at full speed, then nudged so a peg ends exactly where it should by the flipper;
+	# the speed is adjusted to match (by under 10 degrees over the whole spin)
+	var span := accel / 2.0 + full + decel / (DECEL_POW + 1.0)     # distance per unit of full speed
+	var raw := angle + GameState.stat(GAME, "spin_speed") * TAU * span
 	var stop := raw - fposmod(raw, WIDTH) + fposmod(w, WIDTH)
 	if caught:
 		# A catch is always on the peg between two slivers, so ticking over changes the prize. The result is
@@ -231,7 +281,8 @@ func spin() -> void:
 			final = stop + deg_to_rad(randf_range(OVER_W.x, OVER_W.y)) - w
 		else:
 			final = stop + deg_to_rad(randf_range(REST_W.x, REST_W.y)) - w
-	_plan = {"from": angle, "stop": stop, "final": final, "main": main, "total": total, "caught": caught, "over": over}
+	_plan = {"from": angle, "stop": stop, "final": final, "main": main, "total": total, "caught": caught, "over": over,
+			"accel": accel, "full": full, "decel": decel, "speed": (stop - angle) / span}
 	_t = 0.0
 	spinning = true
 	info_changed.emit()
@@ -240,9 +291,17 @@ func spin() -> void:
 ## The wheel's angle t seconds into the spin.
 func angle_at(t: float) -> float:
 	var p := _plan
+	var v: float = p.speed
+	var a: float = p.accel
+	var f: float = p.full
+	var d: float = p.decel
+	if t <= a:
+		return p.from + v * t * t / (2.0 * a)                   # speeding up
+	if t <= a + f:
+		return p.from + v * (a / 2.0 + t - a)                   # full speed
 	if t <= p.main:
-		var k: float = 1.0 - t / float(p.main)
-		return lerpf(p.from, p.stop, 1.0 - k * k * k)    # speed falls as (1 - t)^2: fast, then a slow tick
+		var k: float = 1.0 - (t - a - f) / d                    # slowing down: tick... tick... tick
+		return p.from + v * (a / 2.0 + f + d / (DECEL_POW + 1.0) * (1.0 - pow(k, DECEL_POW + 1.0)))
 	if not p.caught:
 		return p.stop
 	var h: float = t - float(p.main)
@@ -287,6 +346,7 @@ func _finish() -> void:
 		GameState.add_currency(cur, -lose)
 		last_result = "-" + _prize_text(cur, -amt)
 		float_text(last_result, UiKit.BAD, at, 0.5)
+	_refresh_slivers()     # a modifier bought mid-spin shows now (this spin paid on the wheel you saw)
 	info_changed.emit()
 
 

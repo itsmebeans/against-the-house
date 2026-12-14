@@ -182,10 +182,10 @@
    "suit": "hearts",
    "rank": "10",
    "max_copies": 4,
-   "linked_game": "TBD",
-   "effect_summary": "",
+   "linked_game": "the_wheel",
+   "effect_summary": "The Wheel: shorter spins (less time at full speed)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "j_hearts": {
    "id": "j_hearts",
@@ -338,10 +338,10 @@
    "suit": "spades",
    "rank": "10",
    "max_copies": 4,
-   "linked_game": "TBD",
-   "effect_summary": "",
+   "linked_game": "the_wheel",
+   "effect_summary": "The Wheel: Green slivers pay more",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "j_spades": {
    "id": "j_spades",
@@ -494,10 +494,10 @@
    "suit": "diamonds",
    "rank": "10",
    "max_copies": 4,
-   "linked_game": "TBD",
-   "effect_summary": "",
+   "linked_game": "the_wheel",
+   "effect_summary": "The Wheel: Brown slivers pay more Cardboard",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "j_diamonds": {
    "id": "j_diamonds",
@@ -650,10 +650,10 @@
    "suit": "clubs",
    "rank": "10",
    "max_copies": 4,
-   "linked_game": "TBD",
-   "effect_summary": "",
+   "linked_game": "the_wheel",
+   "effect_summary": "The Wheel: fewer Empty slivers (the Greens widen)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "j_clubs": {
    "id": "j_clubs",
@@ -1944,6 +1944,66 @@
    "name": "",
    "format": "",
    "tooltip label": "Coin Flip:"
+  },
+  {
+   "card_id": "10_hearts",
+   "game": "the_wheel",
+   "stat": "spin_time",
+   "L0": 10,
+   "L1": 8.5,
+   "L2": 7,
+   "L3": 5.5,
+   "L4": 4,
+   "active": true,
+   "notes": "Seconds per spin (no catch). Only the full-speed part shrinks: speeding up (0.5s) and slowing down (3.5s) stay the same",
+   "name": "Wheel Speed",
+   "format": "seconds",
+   "tooltip label": "The Wheel: Spin Time"
+  },
+  {
+   "card_id": "10_spades",
+   "game": "the_wheel",
+   "stat": "green_prize",
+   "L0": 25,
+   "L1": 50,
+   "L2": 150,
+   "L3": 250,
+   "L4": 500,
+   "active": true,
+   "notes": "What a Green sliver pays",
+   "name": "Green Payout",
+   "format": "cash",
+   "tooltip label": "The Wheel: Green Payout"
+  },
+  {
+   "card_id": "10_diamonds",
+   "game": "the_wheel",
+   "stat": "brown_prize",
+   "L0": 1,
+   "L1": 2,
+   "L2": 3,
+   "L3": 4,
+   "L4": 5,
+   "active": true,
+   "notes": "Cardboard a Brown sliver pays",
+   "name": "Brown Payout",
+   "format": "number",
+   "tooltip label": "The Wheel: Cardboard Payout"
+  },
+  {
+   "card_id": "10_clubs",
+   "game": "the_wheel",
+   "stat": "empty_slivers",
+   "L0": 4,
+   "L1": 3,
+   "L2": 2,
+   "L3": 1,
+   "L4": 0,
+   "active": true,
+   "notes": "Empty slivers left; each removed one becomes a width of its quadrant's Green (Green3 -> Green4)",
+   "name": "Empty Slivers",
+   "format": "number",
+   "tooltip label": "The Wheel: Empty Slivers"
   }
  ],
  "game_stats": [
@@ -2095,7 +2155,7 @@
    "game": "the_wheel",
    "stat": "spin_time",
    "value": 10,
-   "notes": "Seconds from the push to the wheel coming to rest"
+   "notes": "Seconds from the push to the wheel coming to rest, without a catch (speeding up + full speed + slowing down). 10 of Hearts shortens it"
   },
   {
    "game": "the_wheel",
@@ -2114,6 +2174,42 @@
    "stat": "catch_over_chance",
    "value": 0.5,
    "notes": "When caught: chance it ticks over to the next sliver (else it swings back)"
+  },
+  {
+   "game": "the_wheel",
+   "stat": "spin_accel",
+   "value": 0.5,
+   "notes": "Seconds speeding up to full speed (the same at every Wheel Speed)"
+  },
+  {
+   "game": "the_wheel",
+   "stat": "spin_decel",
+   "value": 3.5,
+   "notes": "Seconds slowing from full speed to a stop, ending tick-tick-tick (the same at every Wheel Speed)"
+  },
+  {
+   "game": "the_wheel",
+   "stat": "spin_speed",
+   "value": 1.8,
+   "notes": "Full speed, turns per second (nudged a little each spin so it lands where planned)"
+  },
+  {
+   "game": "the_wheel",
+   "stat": "green_prize",
+   "value": 25,
+   "notes": "What a Green sliver pays, $ (10 of Spades)"
+  },
+  {
+   "game": "the_wheel",
+   "stat": "brown_prize",
+   "value": 1,
+   "notes": "What a Brown sliver pays, Cardboard (10 of Diamonds)"
+  },
+  {
+   "game": "the_wheel",
+   "stat": "empty_slivers",
+   "value": 4,
+   "notes": "Empty1 slivers on the wheel; each one removed widens its quadrant's Green (10 of Clubs)"
   }
  ],
  "dialogue": [
@@ -2296,18 +2392,20 @@
    "currency": "cash",
    "amount": 25,
    "color": "2E8B3A",
-   "label": "$25",
-   "notes": "Win $25"
+   "label": "",
+   "notes": "Win $ (green_prize, 10 of Spades). Widened by 1 when its quadrant's Empty is removed (10 of Clubs)",
+   "amount_stat": "green_prize"
   },
   {
    "order": 2,
    "kind": "brown",
    "widths": 3,
    "currency": "cardboard",
-   "amount": 5,
+   "amount": 1,
    "color": "5E3A1E",
    "label": "",
-   "notes": "Win 5 Cardboard"
+   "notes": "Win Cardboard (brown_prize, 10 of Diamonds)",
+   "amount_stat": "brown_prize"
   },
   {
    "order": 3,
@@ -2317,7 +2415,8 @@
    "amount": 1,
    "color": "C738DB",
    "label": "",
-   "notes": "Win 1 Glass (Cups colour)"
+   "notes": "Win 1 Glass (Cups colour)",
+   "amount_stat": ""
   },
   {
    "order": 4,
@@ -2327,7 +2426,8 @@
    "amount": 0,
    "color": "1C1714",
    "label": "",
-   "notes": "Nothing"
+   "notes": "Nothing",
+   "amount_stat": ""
   },
   {
    "order": 5,
@@ -2336,8 +2436,9 @@
    "currency": "cash",
    "amount": -5,
    "color": "E8402A",
-   "label": "-$5",
-   "notes": "Lose $5"
+   "label": "",
+   "notes": "Lose $5",
+   "amount_stat": ""
   },
   {
    "order": 6,
@@ -2346,18 +2447,20 @@
    "currency": "cash",
    "amount": 25,
    "color": "2E8B3A",
-   "label": "$25",
-   "notes": "Win $25"
+   "label": "",
+   "notes": "Win $ (green_prize, 10 of Spades). Widened by 1 when its quadrant's Empty is removed (10 of Clubs)",
+   "amount_stat": "green_prize"
   },
   {
    "order": 7,
    "kind": "brown",
    "widths": 3,
    "currency": "cardboard",
-   "amount": 5,
+   "amount": 1,
    "color": "5E3A1E",
    "label": "",
-   "notes": "Win 5 Cardboard"
+   "notes": "Win Cardboard (brown_prize, 10 of Diamonds)",
+   "amount_stat": "brown_prize"
   },
   {
    "order": 8,
@@ -2367,7 +2470,8 @@
    "amount": 1,
    "color": "808594",
    "label": "",
-   "notes": "Win 1 Steel (Swords colour)"
+   "notes": "Win 1 Steel (Swords colour)",
+   "amount_stat": ""
   },
   {
    "order": 9,
@@ -2377,7 +2481,8 @@
    "amount": 0,
    "color": "1C1714",
    "label": "",
-   "notes": "Nothing"
+   "notes": "Nothing",
+   "amount_stat": ""
   },
   {
    "order": 10,
@@ -2386,8 +2491,9 @@
    "currency": "cash",
    "amount": -5,
    "color": "E8402A",
-   "label": "-$5",
-   "notes": "Lose $5"
+   "label": "",
+   "notes": "Lose $5",
+   "amount_stat": ""
   },
   {
    "order": 11,
@@ -2396,18 +2502,20 @@
    "currency": "cash",
    "amount": 25,
    "color": "2E8B3A",
-   "label": "$25",
-   "notes": "Win $25"
+   "label": "",
+   "notes": "Win $ (green_prize, 10 of Spades). Widened by 1 when its quadrant's Empty is removed (10 of Clubs)",
+   "amount_stat": "green_prize"
   },
   {
    "order": 12,
    "kind": "brown",
    "widths": 3,
    "currency": "cardboard",
-   "amount": 5,
+   "amount": 1,
    "color": "5E3A1E",
    "label": "",
-   "notes": "Win 5 Cardboard"
+   "notes": "Win Cardboard (brown_prize, 10 of Diamonds)",
+   "amount_stat": "brown_prize"
   },
   {
    "order": 13,
@@ -2417,7 +2525,8 @@
    "amount": 1,
    "color": "9E1A1F",
    "label": "",
-   "notes": "Win 1 Blood (Pentacles colour)"
+   "notes": "Win 1 Blood (Pentacles colour)",
+   "amount_stat": ""
   },
   {
    "order": 14,
@@ -2427,7 +2536,8 @@
    "amount": 0,
    "color": "1C1714",
    "label": "",
-   "notes": "Nothing"
+   "notes": "Nothing",
+   "amount_stat": ""
   },
   {
    "order": 15,
@@ -2436,8 +2546,9 @@
    "currency": "cash",
    "amount": -5,
    "color": "E8402A",
-   "label": "-$5",
-   "notes": "Lose $5"
+   "label": "",
+   "notes": "Lose $5",
+   "amount_stat": ""
   },
   {
    "order": 16,
@@ -2446,18 +2557,20 @@
    "currency": "cash",
    "amount": 25,
    "color": "2E8B3A",
-   "label": "$25",
-   "notes": "Win $25"
+   "label": "",
+   "notes": "Win $ (green_prize, 10 of Spades). Widened by 1 when its quadrant's Empty is removed (10 of Clubs)",
+   "amount_stat": "green_prize"
   },
   {
    "order": 17,
    "kind": "brown",
    "widths": 3,
    "currency": "cardboard",
-   "amount": 5,
+   "amount": 1,
    "color": "5E3A1E",
    "label": "",
-   "notes": "Win 5 Cardboard"
+   "notes": "Win Cardboard (brown_prize, 10 of Diamonds)",
+   "amount_stat": "brown_prize"
   },
   {
    "order": 18,
@@ -2467,7 +2580,8 @@
    "amount": 1,
    "color": "5C6BF5",
    "label": "",
-   "notes": "Win 1 Karma (Wands colour)"
+   "notes": "Win 1 Karma (Wands colour)",
+   "amount_stat": ""
   },
   {
    "order": 19,
@@ -2477,7 +2591,8 @@
    "amount": 0,
    "color": "1C1714",
    "label": "",
-   "notes": "Nothing"
+   "notes": "Nothing",
+   "amount_stat": ""
   },
   {
    "order": 20,
@@ -2486,8 +2601,9 @@
    "currency": "cash",
    "amount": -5,
    "color": "E8402A",
-   "label": "-$5",
-   "notes": "Lose $5"
+   "label": "",
+   "notes": "Lose $5",
+   "amount_stat": ""
   }
  ]
 }
