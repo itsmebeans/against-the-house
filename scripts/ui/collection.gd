@@ -278,9 +278,17 @@ func _level_row(id: String) -> Control:
 	return _level_row_of(rows[0], id) if rows.size() > 0 else null
 
 
-## The card's active Card Modifiers rows, in spreadsheet order.
+## The card's active Card Modifiers rows the tooltip shows, in spreadsheet order.
 func _active_rows(id: String) -> Array:
-	return Data.card_modifiers.filter(func(r): return str(r.card_id) == id and r.get("active", false))
+	return _tip_rows(id).filter(func(r): return r.get("active", false))
+
+
+## The card's Card Modifiers rows for its tooltip: when some have a tooltip label, only those (10 of Hearts
+## shows its Spin Time, not the speed-up and full-speed rows the game uses).
+func _tip_rows(id: String) -> Array:
+	var all := Data.card_modifiers.filter(func(r): return str(r.card_id) == id)
+	var labelled := all.filter(func(r): return str(r.get("tooltip label", "")) != "")
+	return labelled if labelled.size() > 0 else all
 
 
 func _row_label(r: Dictionary) -> String:
@@ -314,9 +322,7 @@ func _level_row_of(row: Dictionary, id: String) -> Control:
 func _modifies(id: String) -> Array:
 	var c := Data.card(id)
 	var n := GameState.get_copies(id)
-	for r in Data.card_modifiers:
-		if str(r.card_id) != id:
-			continue
+	for r in _tip_rows(id):
 		var label := str(r.get("tooltip label", "")) if str(r.get("tooltip label", "")) != "" else str(r.get("name", r.stat))
 		if not r.get("active", false):
 			return [label, "Not in the game yet"]

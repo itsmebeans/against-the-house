@@ -98,7 +98,7 @@ Your first card of a suit, pulled from a pack, plays a scene in the pack opening
 
 ### Card Collection
 
-The hover panel is live: gain a copy (or spend cardboard) while hovering a card and it updates on the spot (the new value, the next "?" revealed, the pips). A card with more than one Card Modifiers row (10 of Hearts) shows each row with its levels.
+The hover panel is live: gain a copy (or spend cardboard) while hovering a card and it updates on the spot (the new value, the next "?" revealed, the pips). When a card has several Card Modifiers rows, the panel shows only the ones with a `tooltip label`. The 10 of Hearts shows just "The Wheel: Spin Time" (11sec to 7sec), from a tooltip-only `spin_time` row, while the game times the spin from its `spin_accel` and `spin_full` rows.
 
 Looking down (S) brings up a 3D tray: a mahogany-framed felt tray (`collection_tray.glb`, `build_props.py -- collection_tray`) that slides up in front of you.
 - The table's near edge stays at the top of the screen, and your cash sits in the gap between it and the tray.

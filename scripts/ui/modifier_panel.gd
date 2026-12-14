@@ -43,6 +43,8 @@ static func format_value(v: float, fmt: String) -> String:
 	match fmt:
 		"seconds":
 			return "%.1fs" % v
+		"sec":
+			return "%ssec" % Data.format_amount(v)
 		"cash":
 			return "$%.2f" % v if v < 10.0 else "$" + Data.format_amount(v)
 		"ratio":

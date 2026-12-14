@@ -25,6 +25,8 @@ ws = wb["Game Stats"]
 rows = {(ws.cell(r, 1).value, ws.cell(r, 2).value): r for r in range(3, ws.max_row + 1)}
 stats = [("the_wheel", "spin_accel", 3, "Seconds smoothly speeding up to full speed (10 of Hearts)"),
          ("the_wheel", "spin_full", 3, "Seconds at full speed (10 of Hearts)"),
+         ("the_wheel", "spin_time", 11, "The whole spin without a catch, for the 10 of Hearts tooltip only "
+                                        "(= spin_accel + spin_full + spin_decel)"),
          ("the_wheel", "spin_decel", 5, "Seconds smoothly slowing from full speed to a stop, ending tick-tick-tick "
                                         "(the same at every Wheel Speed). A catch adds 1.6s after it"),
          ("the_wheel", "spin_speed", 1.8, "Full speed, turns per second (nudged a little each spin so it lands where planned)"),
@@ -43,9 +45,12 @@ for g, st, v, note in stats:
 ws = wb["Card Modifiers"]
 hr, h = header(ws, "card_id")
 mods = [("10_hearts", "spin_accel", [3, 2.5, 2, 1.5, 1], "Seconds speeding up to full speed (spins of 11 / 10 / 9 / "
-         "8 / 7s with spin_full and spin_decel 5s)", "Speed-up Time", "seconds", "The Wheel: Speed-up Time"),
+         "8 / 7s with spin_full and spin_decel 5s)", "Speed-up Time", "seconds", ""),
         ("10_hearts", "spin_full", [3, 2.5, 2, 1.5, 1], "Seconds at full speed. Slowing down (spin_decel 5s) never "
-         "changes", "Full Speed Time", "seconds", "The Wheel: Full Speed Time"),
+         "changes", "Full Speed Time", "seconds", ""),
+        ("10_hearts", "spin_time", [11, 10, 9, 8, 7], "For the Collection tooltip only: the whole spin (spin_accel + "
+         "spin_full + spin_decel). Keep in step by hand; the game times the spin from those three", "Spin Time", "sec",
+         "The Wheel: Spin Time"),
         ("10_spades", "green_prize", [25, 50, 150, 250, 500], "What a Green sliver pays", "Green Payout", "cash",
          "The Wheel: Green Payout"),
         ("10_diamonds", "brown_prize", [1, 2, 3, 4, 5], "Cardboard a Brown sliver pays", "Brown Payout", "number",
@@ -65,7 +70,7 @@ for cid, st, levels, note, name, fmt, tip in mods:
             "L3": levels[3], "L4": levels[4], "active": "TRUE", "notes": note, "name": name, "format": fmt,
             "tooltip label": tip}
     for k, v in vals.items():
-        ws.cell(r, h[k], v)
+        ws.cell(r, h[k]).value = v if v != "" else None
 
 ws = wb["Card Catalogue"]
 hr, h = header(ws, "id")

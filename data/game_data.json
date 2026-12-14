@@ -1958,7 +1958,7 @@
    "notes": "Seconds speeding up to full speed (spins of 11 / 10 / 9 / 8 / 7s with spin_full and spin_decel 5s)",
    "name": "Speed-up Time",
    "format": "seconds",
-   "tooltip label": "The Wheel: Speed-up Time"
+   "tooltip label": ""
   },
   {
    "card_id": "10_spades",
@@ -2018,7 +2018,22 @@
    "notes": "Seconds at full speed. Slowing down (spin_decel 5s) never changes",
    "name": "Full Speed Time",
    "format": "seconds",
-   "tooltip label": "The Wheel: Full Speed Time"
+   "tooltip label": ""
+  },
+  {
+   "card_id": "10_hearts",
+   "game": "the_wheel",
+   "stat": "spin_time",
+   "L0": 11,
+   "L1": 10,
+   "L2": 9,
+   "L3": 8,
+   "L4": 7,
+   "active": true,
+   "notes": "For the Collection tooltip only: the whole spin (spin_accel + spin_full + spin_decel). Keep in step by hand; the game times the spin from those three",
+   "name": "Spin Time",
+   "format": "sec",
+   "tooltip label": "The Wheel: Spin Time"
   }
  ],
  "game_stats": [
@@ -2225,6 +2240,12 @@
    "stat": "empty_slivers",
    "value": 4,
    "notes": "Empty1 slivers on the wheel; each one removed widens its quadrant's Green (10 of Clubs)"
+  },
+  {
+   "game": "the_wheel",
+   "stat": "spin_time",
+   "value": 11,
+   "notes": "The whole spin without a catch, for the 10 of Hearts tooltip only (= spin_accel + spin_full + spin_decel)"
   }
  ],
  "dialogue": [
