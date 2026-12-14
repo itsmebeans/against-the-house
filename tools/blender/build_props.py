@@ -470,7 +470,9 @@ WHL_RIM_Y = 0.045       # rim top
 WHL_PEG_R = 0.315       # pegs stand on the rim, one per 10 degrees
 WHL_PEG_TOP = 0.075
 WHL_PIVOT = (0.0, 0.059, 0.36)   # the flipper's pivot, just outside the rim nearest you (+Z)
-WHL_FLIP_TIP = 0.268    # radius the arrow's point reaches (over the slivers)
+FLIP_R0 = 0.013         # the flipper's round end (at the pivot)
+FLIP_R1 = 0.0045        # its tip
+FLIP_LEN = 0.05         # pivot to the tip's centre, just inside the pegs (wheel_station.gd FLIP_*)
 
 
 def _ring(bm, rin, rout, y0, y1, seg, mat):
@@ -517,9 +519,8 @@ def build_wheel():
     bm = bmesh.new()
     gcyl(bm, (0, 0.011, 0), "y", 0.11, 0.022, 32, 0)
     px, py, pz = WHL_PIVOT
-    gbox(bm, 0, 0.045, pz + 0.022, 0.034, 0.09, 0.03, 0, 8.0)                  # post
-    gbox(bm, 0, 0.09 + 0.004, pz + 0.014, 0.03, 0.008, 0.048, 0, 8.0)          # bracket over the pivot
-    gcyl(bm, (0, 0.078, pz), "y", 0.004, 0.03, 8, 1)                            # pin
+    gcyl(bm, (0, (py - 0.009) / 2, pz), "y", 0.011, py - 0.009, 16, 0)        # the flipper's post, under its pivot
+    gcyl(bm, (0, 0.004, pz), "y", 0.018, 0.008, 16, 0)                          # foot
     reproject_uv(bm, 8.0)
     base = new_obj("WheelBase", bm, (wood, brass))
 
@@ -567,25 +568,48 @@ def build_wheel():
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)   # share corners; UVs stay per face
     face_ob = new_obj("WheelFace", bm, (face,))
 
-    # the flipper: a leather strip that tapers to a point, pointing at the centre (-Z), on a brass collar
+    # the flipper: a pinball flipper - a round end at the pivot tapering to a small round tip that points at
+    # the centre (-Z) - ivory, with a red rubber band round its edge and a brass cap on the pivot
     bm = bmesh.new()
-    # strip from the pivot to just inside the pegs (they slip off its end), then an arrowhead over the face
-    L = pz - 0.305
+
+    def hull(pts):
+        pts = sorted(set(pts))
+        def half(seq):
+            out = []
+            for q in seq:
+                while len(out) >= 2 and (out[-1][0] - out[-2][0]) * (q[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (q[0] - out[-2][0]) <= 0:
+                    out.pop()
+                out.append(q)
+            return out
+        lo, hi = half(pts), half(list(reversed(pts)))
+        return lo[:-1] + hi[:-1]
+
+    def outline(grow):
+        pts = []
+        for k in range(32):
+            a = 2 * math.pi * k / 32
+            for cz, rr in ((0.0, FLIP_R0), (-FLIP_LEN, FLIP_R1)):
+                pts.append((round((rr + grow) * math.cos(a), 6), round(cz + (rr + grow) * math.sin(a), 6)))
+        return hull(pts)
+
+    def prism(poly, y0, y1, mat):
+        top = [bm.verts.new(G(x, y1, z)) for x, z in poly]
+        bot = [bm.verts.new(G(x, y0, z)) for x, z in poly]
+        made = [bm.faces.new(top), bm.faces.new(list(reversed(bot)))]
+        n = len(poly)
+        for k in range(n):
+            made.append(bm.faces.new((bot[k], bot[(k + 1) % n], top[(k + 1) % n], top[k])))
+        for f in made:
+            f.material_index = mat
+        return made
+
     h = 0.016
-    w0, w1, head, tip = 0.012, 0.008, 0.026, pz - WHL_FLIP_TIP
-    pts = [(-w0 / 2, 0.006), (w0 / 2, 0.006), (w1 / 2, -L), (head / 2, -L), (0, -tip), (-head / 2, -L), (-w1 / 2, -L)]
-    top = [bm.verts.new(G(x, h / 2, z)) for x, z in pts]
-    bot = [bm.verts.new(G(x, -h / 2, z)) for x, z in pts]
-    bm.faces.new(top)
-    bm.faces.new(list(reversed(bot)))
-    n = len(pts)
-    for i in range(n):
-        bm.faces.new((bot[i], bot[(i + 1) % n], top[(i + 1) % n], top[i]))
+    prism(outline(0.0), -h / 2, h / 2, 0)                      # ivory body
+    prism(outline(0.0018), -0.0035, 0.0035, 1)                 # red rubber band round the edge
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for f in bm.faces:
-        f.material_index = 0
-    gcyl(bm, (0, 0, 0), "y", 0.008, h + 0.004, 10, 1)
-    flip = new_obj("Flipper", bm, (leather, brass))
+    gcyl(bm, (0, h / 2 + 0.002, 0), "y", 0.006, 0.004, 12, 2)  # brass cap on the pivot
+    ivory = material("FlipperBody", color=(0.42, 0.37, 0.3), rough=0.85)
+    flip = new_obj("Flipper", bm, (ivory, leather, brass))
     flip.location = G(*WHL_PIVOT)
     return [base, wheel, face_ob, flip]
 

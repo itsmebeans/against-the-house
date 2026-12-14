@@ -21,15 +21,18 @@ const FACE_R := 0.30
 const FACE_Y := 0.0385
 const PEG_R := 0.315
 const PIVOT := Vector3(0, 0.059, 0.36)
-const FLIP_LEN := 0.055                # a peg slips off once it's this far from the pivot (past the taper)
-const CONTACT := 0.0095                # half the flipper's width + a peg's radius
+# the flipper: a pinball flipper, a round end (FLIP_R0) at the pivot tapering to a round tip (FLIP_R1)
+const FLIP_LEN := 0.05                 # pivot to the tip's centre
+const FLIP_R0 := 0.013
+const FLIP_R1 := 0.0045
+const PEG_SIZE := 0.0045               # a peg's radius
 # the spin
 const TURNS := Vector2(5.5, 7.0)
 const HANG := 0.9                      # a caught peg hangs on the flipper this long...
 const RESOLVE := 0.7                   # ...then ticks over or swings back in this long
-const REST_W := Vector2(-3.6, -2.2)    # at rest, the next peg is this many degrees short of the flipper
+const REST_W := Vector2(-3.3, -2.2)    # at rest, the next peg is this many degrees short of the flipper
 const CATCH_W := Vector2(2.0, 3.0)     # a caught peg sits this far past the middle, bending the flipper
-const OVER_W := Vector2(7.5, 8.0)      # ticked over: the peg ends up here (past the flipper)
+const OVER_W := Vector2(7.2, 7.6)      # ticked over: the peg ends up here (past the flipper)
 # the flipper's spring (when no peg is pushing it)
 const SPRING_K := 1900.0
 const SPRING_C := 19.0
@@ -95,23 +98,48 @@ func _build_slivers() -> void:
 	_build_labels()
 
 
-## The face's texture: columns = angle (u = angle / 360 from the flipper's side), a dark line between slivers.
+## The face is painted by a shader from each point's angle round the centre, so every sliver is an exact
+## wedge (10 degrees x its widths) from the middle to the edge, with a line of even width between slivers.
+## Two 36 x 1 lookups: the colour of each width, and whether a sliver starts at it.
+const FACE_SHADER := """
+shader_type spatial;
+uniform sampler2D colors : source_color, filter_nearest;
+uniform sampler2D starts : filter_nearest;
+uniform float line_w = 0.0022;
+uniform vec3 line_color : source_color = vec3(0.05, 0.035, 0.025);
+varying vec3 p;
+void vertex() { p = VERTEX; }
+void fragment() {
+	float step_a = TAU / 36.0;
+	float a = atan(p.x, p.z);
+	if (a < 0.0) { a += TAU; }
+	float w = a / step_a;
+	int i = int(floor(w)) % 36;
+	float f = fract(w);
+	float r = length(p.xz);
+	vec3 col = texelFetch(colors, ivec2(i, 0), 0).rgb;
+	float d = 1e3;
+	if (texelFetch(starts, ivec2(i, 0), 0).r > 0.5) { d = min(d, f * step_a * r); }
+	if (texelFetch(starts, ivec2((i + 1) % 36, 0), 0).r > 0.5) { d = min(d, (1.0 - f) * step_a * r); }
+	ALBEDO = d < line_w ? line_color : col;
+	ROUGHNESS = 0.9;
+}
+"""
+
+
 func _paint_face() -> void:
-	var w := WIDTHS * 40
-	var img := Image.create(w, 4, false, Image.FORMAT_RGB8)
-	var line := Color(0.05, 0.035, 0.025)
-	for c in w:
-		var deg := (c + 0.5) * 360.0 / w
-		var s: Dictionary = slivers[_of_width[int(deg / 10.0) % WIDTHS]]
-		var col: Color = s.color
-		var into := fposmod(deg, 10.0)
-		var edge := (into < 0.6 and _of_width[int(deg / 10.0) % WIDTHS] != _of_width[(int(deg / 10.0) + WIDTHS - 1) % WIDTHS])
-		for r in 4:
-			img.set_pixel(c, r, line if edge else col)
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.roughness = 0.9
+	var colors := Image.create(WIDTHS, 1, false, Image.FORMAT_RGB8)
+	var starts := Image.create(WIDTHS, 1, false, Image.FORMAT_RGB8)
+	for i in WIDTHS:
+		colors.set_pixel(i, 0, slivers[_of_width[i]].color)
+		var new_sliver := _of_width[i] != _of_width[(i + WIDTHS - 1) % WIDTHS]
+		starts.set_pixel(i, 0, Color.WHITE if new_sliver else Color.BLACK)
+	var sh := Shader.new()
+	sh.code = FACE_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("colors", ImageTexture.create_from_image(colors))
+	m.set_shader_parameter("starts", ImageTexture.create_from_image(starts))
 	face.material_override = m
 
 
@@ -277,21 +305,38 @@ func _exit_tree() -> void:
 
 # ------------------------------------------------------------------ the flipper
 ## How far the pegs near it are pushing the flipper (radians, toward +X), from the wheel's angle.
-## A peg pushes the flipper's side as it comes round; once it's further from the pivot than the flipper
-## is long, it has slipped past.
+## A peg comes round from -X, meets the flipper's side and swings it aside; the flipper rests where it just
+## clears the peg with the peg still behind it. Once the peg is past the flipper's tip it slips off (a tick).
 func contact_angle(a: float) -> float:
 	var best := 0.0
 	var m := fposmod(a, WIDTH)
 	for k in [-2, -1, 0, 1]:
 		var w: float = m + k * WIDTH
-		var dx := PEG_R * sin(w)
-		var dz := PIVOT.z - PEG_R * cos(w)
-		var dist := sqrt(dx * dx + dz * dz)
-		if dist > FLIP_LEN:
+		var peg := Vector2(PEG_R * sin(w), PEG_R * cos(w) - PIVOT.z)    # (x, z) from the pivot
+		if peg.length() > FLIP_LEN + FLIP_R1 + PEG_SIZE or _flipper_clear(0.0, peg):
 			continue
-		var push := atan2(dx, dz) + asin(clampf(CONTACT / dist, 0.0, 1.0))
-		best = maxf(best, push)
+		var lo := 0.0
+		var hi := 1.4
+		for i in 16:
+			var mid := (lo + hi) * 0.5
+			if _flipper_clear(mid, peg):
+				hi = mid
+			else:
+				lo = mid
+		best = maxf(best, hi)
 	return best
+
+
+## Whether the flipper, swung t radians toward +X, misses a peg that is still behind it (on its -X side).
+func _flipper_clear(t: float, peg: Vector2) -> bool:
+	var axis := Vector2(sin(t), -cos(t))
+	if axis.x * peg.y - axis.y * peg.x > 0.0:
+		return false                                   # the peg would be through it
+	var d := 1e9
+	for i in 21:
+		var u := FLIP_LEN * i / 20.0
+		d = minf(d, (peg - axis * u).length() - lerpf(FLIP_R0, FLIP_R1, u / FLIP_LEN))
+	return d >= PEG_SIZE
 
 
 func _flipper_step(delta: float) -> void:

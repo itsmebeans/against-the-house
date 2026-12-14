@@ -1345,6 +1345,12 @@ func _run_wheel_test(dir: String) -> void:
 	nav("up")
 	await get_tree().create_timer(1.0).timeout
 	await _shot(dir, "w2_close_up")
+	# straight down over the face, to check the slivers' shapes
+	var cam_t := world.camera.global_transform
+	world.camera.global_transform = Transform3D(Basis.from_euler(Vector3(-PI / 2, 0, 0)), st.global_position + WheelStation.POS + Vector3(0, 0.62, 0))
+	await get_tree().create_timer(0.3).timeout
+	await _shot(dir, "w0_top_down")
+	world.camera.global_transform = cam_t
 	var stats: Dictionary = Data.game_stats["the_wheel"]
 	stats["catch_chance"] = 0.0
 	var cash0: float = GameState.currencies.cash
@@ -1397,6 +1403,7 @@ func _run_wheel_test(dir: String) -> void:
 		counts[sl.kind] = int(counts.get(sl.kind, 0)) + 1
 		if st.contact_angle(st.angle) != 0.0:
 			not_free += 1
+			print("WHEEL not free at rest: peg at %.2f deg (caught %s)" % [rad_to_deg(fposmod(st.angle, st.WIDTH)) - 10.0, plan.caught])
 		if plan.caught:
 			caught += 1
 			if plan.over:
