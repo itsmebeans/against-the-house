@@ -986,10 +986,10 @@
    "suit": "swords",
    "rank": "Q",
    "max_copies": 4,
-   "linked_game": "(unique mechanic)",
-   "effect_summary": "",
+   "linked_game": "twenty_one",
+   "effect_summary": "21: unlocks Split; more copies add free hands to each split",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "k_swords": {
    "id": "k_swords",
@@ -1142,10 +1142,10 @@
    "suit": "pentacles",
    "rank": "Q",
    "max_copies": 4,
-   "linked_game": "(unique mechanic)",
-   "effect_summary": "",
+   "linked_game": "twenty_one",
+   "effect_summary": "21: unlocks Double Down; more copies make it Triple / Quadruple / Quintuple",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "k_pentacles": {
    "id": "k_pentacles",
@@ -2045,7 +2045,7 @@
    "L3": 4,
    "L4": 5,
    "active": true,
-   "notes": "",
+   "notes": "Double / Triple / Quadruple / Quintuple Down: the bet becomes this x the ante, for exactly one more card",
    "name": "Double Down",
    "format": "mult",
    "tooltip label": "21: Double Down"
@@ -2060,7 +2060,7 @@
    "L3": 4,
    "L4": 5,
    "active": true,
-   "notes": "",
+   "notes": "Hands a split makes from a pair (the 2nd costs an ante, the rest are free copies of the same rank, random suit)",
    "name": "Split",
    "format": "hands",
    "tooltip label": "21: Split"
@@ -2149,7 +2149,7 @@
    "game": "twenty_one",
    "stat": "max_wager",
    "value": 10,
-   "notes": "Highest wager per hand ($1 steps)"
+   "notes": "Unused since the wager controls went (see ante)"
   },
   {
    "game": "twenty_one",
@@ -2281,19 +2281,19 @@
    "game": "twenty_one",
    "stat": "ante",
    "value": 5,
-   "notes": ""
+   "notes": "The wager per hand ($). Splitting costs one more; doubling raises a hand's bet"
   },
   {
    "game": "twenty_one",
    "stat": "double_mult",
    "value": 0,
-   "notes": ""
+   "notes": "A Double Down raises the bet to this x the ante (0 = locked; Queen of Pentacles)"
   },
   {
    "game": "twenty_one",
    "stat": "split_hands",
    "value": 0,
-   "notes": ""
+   "notes": "Hands a split makes from a pair: the 2nd costs an ante, the rest are free (0 = locked; Queen of Swords)"
   }
  ],
  "dialogue": [
@@ -2457,7 +2457,7 @@
    "name": "Split",
    "unlocked_by": "q_swords",
    "status": "Built",
-   "description": "Split a pair into two hands."
+   "description": "Split a pair into two hands (one more ante). More Queens of Swords add free hands of the same rank, which pay out but cost nothing."
   },
   {
    "game": "twenty_one",
@@ -2465,7 +2465,7 @@
    "name": "Double Down",
    "unlocked_by": "q_pentacles",
    "status": "Built",
-   "description": "Double the wager for exactly one more card."
+   "description": "On a hand's first two cards: raise the bet to x2 (x3, x4, x5 with more Queens of Pentacles) for exactly one more card."
   }
  ],
  "wheel_slivers": [
