@@ -174,8 +174,20 @@ Every game shows the extras the player hasn't unlocked yet, with a padlock, so t
 
 ### 21
 
-- Unlocked by The World (major_21). Click the felt for the top-down view. Space deals / hits, Enter stays, arrow keys change the wager.
-- Game Stats: `max_wager`, `bj_payout` (1.5 = 3:2), `win_payout`, `decks`, `dealer_hits_soft_17`. The dealer peeks for 21.
+- Unlocked by The World (major_21). Click the felt for the top-down view, then click the felt (or Space) to deal. "Click to deal" shows under the man's deck between hands.
+- **The close-up has only four buttons** along the bottom: Stay, Hit, Double Down, Split. Clicks only for now (keybinds later). The station's info panel shows at the table, not in the close-up.
+  - Locked buttons show a padlock and "?". Once unlocked, a button shows its Queen's tag (Q of Pentacles, Q of Swords), so you know which card upgrades it. An unavailable button is dimmed.
+- Game Stats: `ante` ($5 a hand, no wager controls), `bj_payout` (1.5 = 3:2), `win_payout`, `decks`, `dealer_hits_soft_17`, `returns_ante`. The dealer peeks for 21. (`max_wager` is unused now.)
+- **Double Down** (Queen of Pentacles, `double_mult`): on any hand's first two cards, the bet becomes x2 / x3 / x4 / x5 the ante (Double / Triple / Quadruple / Quintuple Down) for exactly one more card, dealt sideways. Allowed after a split.
+- **Split** (Queen of Swords, `split_hands`): a pair of the same rank becomes 2 / 3 / 4 / 5 hands.
+  - The 2nd hand costs one ante. The rest are free copies of that rank (random suit): they pay out if they win and cost nothing if they lose (a free hand's Double Down still costs the extra).
+  - Any hand may split again, as long as you can pay the ante.
+  - Split aces get one card each and stand. 21 after a split is not Blackjack.
+- **Hand stacks** (a round with a split):
+  - On a split, the hand's first card is swept off to the left ("Remaining Hands: X"). Each free copy appears in the middle and is swept left in turn; the last hand made stays to be played, and gets its second card.
+  - Stay (or 21): the hand flies off to the right ("Stayed Hands: X"). Bust: it's thrown away. Then the next hand comes in from the left (last in, first back) and gets its second card.
+  - Once none are left the dealer plays (only if some hand stayed). The stayed hands then fly back in from the right one at a time, in the order they stayed, and are paid or lost.
+- `godot --path . -- --21test=<folder> [--hands=N]` (default 60): rigged rounds with screenshots (locked buttons, a Double Down, a split into 3 with a Triple Down and a re-split), then N rounds with both Queens at 4 copies. Every hand's outcome and money is checked against Blackjack rules separately, and against the cash.
 - Card faces: `art/textures/cards/<rank>_<suit>.png`, made by `tools/make_textures.py` in The Fool's layout.
 - The screenshot test takes `--hands=N`: it plays N hands and checks every payout.
 

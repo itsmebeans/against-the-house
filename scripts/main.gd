@@ -63,6 +63,8 @@ func _ready() -> void:
 		_run_screenshot_test(shots)
 	elif _cmd_arg("wheeltest") != "":
 		_run_wheel_test(_cmd_arg("wheeltest"))
+	elif _cmd_arg("21test") != "":
+		_run_21_test(_cmd_arg("21test"))
 	elif _cmd_arg("navtest") != "":
 		_run_nav_test(_cmd_arg("navtest"))
 	elif _cmd_arg("dicetest") != "":
@@ -995,42 +997,127 @@ func _twenty_one_test(dir: String) -> void:
 	await _play_21_hand(st)
 	await get_tree().create_timer(0.4).timeout
 	await _shot(dir, "20_21_result")
-	# bulk hands: check every payout adds up and the outcome mix looks like Blackjack
-	var hands := int(_cmd_arg("hands") if _cmd_arg("hands") != "" else "0")
-	if hands > 0:
-		Engine.time_scale = 8.0
-		var tally := {}
-		var bad := 0
-		for h in hands:
-			var before: float = GameState.currencies.cash
-			st.deal()
-			while st._busy:
-				await get_tree().process_frame
-			await _play_21_hand(st)
-			var net: float = GameState.currencies.cash - before
-			var pv: int = TwentyOneStation.hand_value(st._player)[0]
-			var dv: int = TwentyOneStation.hand_value(st._dealer)[0]
-			var two21: bool = st._player.size() == 2 and pv == 21
-			var d21: bool = st._dealer.size() == 2 and dv == 21
-			var expect := 0.0
-			# the wager comes back on wins and pushes only if 21's returns_ante is set
-			var stake: float = st.wager if GameState.returns_ante("twenty_one") else 0.0
-			if two21 and d21: expect = -st.wager + stake
-			elif two21: expect = st.wager * 1.5 - st.wager + stake
-			elif d21: expect = -st.wager
-			elif pv > 21: expect = -st.wager
-			elif dv > 21 or pv > dv: expect = st.wager - st.wager + stake
-			elif pv == dv: expect = -st.wager + stake
-			else: expect = -st.wager
-			if not is_equal_approx(net, expect) or (st._dealer.size() > 2 and TwentyOneStation.hand_value(st._dealer.slice(0, -1))[0] >= 17):
-				bad += 1
-				print("21 MISMATCH ", st._player, st._dealer, " net ", net, " expected ", expect)
-			var key := "bj" if two21 and not d21 else ("lose" if pv > 21 or (dv <= 21 and dv > pv) or d21 else ("push" if pv == dv else "win"))
-			tally[key] = tally.get(key, 0) + 1
-		Engine.time_scale = 1.0
-		print("21 HANDS %d  %s  mismatches %d" % [hands, tally, bad])
 	st.leave_focus()
 	await get_tree().create_timer(0.6).timeout
+
+
+## 21's buttons, Double Down and Split: rigged hands with screenshots, then bulk rounds with every payout checked.
+func _run_21_test(dir: String) -> void:
+	GameState._nosave_arg = true
+	DirAccess.make_dir_recursive_absolute(dir)
+	_start_game(true)
+	GameState.saving_enabled = false
+	GameState.add_card("major_21")
+	await get_tree().create_timer(1.5).timeout
+	var idx := world.stations.find(world.stations.filter(func(s): return s is TwentyOneStation)[0])
+	_jump_to(idx)
+	await get_tree().create_timer(1.8).timeout
+	await _shot(dir, "t0_table")
+	var st: TwentyOneStation = world.current_station()
+	st.on_clicked(null)
+	await get_tree().create_timer(0.9).timeout
+	await _shot(dir, "t1_focus_locked")
+	print("21 panel in the close-up: %s ; buttons: %s" % [hud._station_panel.visible,
+			[st._ui_parts.stay.text, st._ui_parts.hit.text, st._ui_parts.double.text, st._ui_parts.split.text]])
+	# Queen of Pentacles while sitting here: Double Down unlocks on the spot
+	GameState.add_card("q_pentacles")
+	await _21_rig(st, ["5_hearts", "10_clubs", "6_spades", "7_diamonds"], ["10_hearts"])
+	await _shot(dir, "t2_double_ready")
+	var cash0: float = GameState.currencies.cash
+	st.double_down()
+	await _21_wait(st)
+	await get_tree().create_timer(0.5).timeout
+	await _shot(dir, "t3_doubled")
+	print("21 DOUBLE: %s vs dealer %s -> %s, round net %+.0f (expect +10: $10 bet won 1:1), checks %s" % [st.ledger[0].cards,
+			st.dealer_final, st.ledger[0].outcome, st.ledger[0].back - st.ledger[0].paid, _21_check(st)])
+	# Queen of Swords x2 (3 hands a split) and a 2nd Queen of Pentacles (Triple Down)
+	GameState.add_card("q_swords")
+	GameState.add_card("q_swords")
+	GameState.add_card("q_pentacles")
+	await get_tree().create_timer(0.3).timeout
+	# you 8 8, dealer 10 + 7; then: the free copy's 2nd card 3 (Triple Down -> 10), the 2nd 8's card 8 (split
+	# again), ...
+	await _21_rig(st, ["8_hearts", "10_clubs", "8_spades", "7_diamonds"],
+			["3_clubs", "10_spades", "8_diamonds", "2_hearts", "9_clubs", "10_hearts", "5_spades", "9_hearts", "k_clubs", "q_hearts", "4_spades"])
+	await _shot(dir, "t4_pair")
+	cash0 = GameState.currencies.cash
+	st.split()
+	var k := 0
+	while st._busy:
+		await get_tree().create_timer(0.18).timeout
+		if k < 8:
+			await _shot(dir, "t5_split_%d" % k)
+		k += 1
+	await _shot(dir, "t6_free_hand_ready")
+	print("21 SPLIT: remaining %d, in play %s (free %s), can double %s, can split %s" % [st._remaining.size(), st._player,
+			st._hand.free, st.can_double(), st.can_split()])
+	st.double_down()     # 8 3 -> Triple Down
+	await _21_wait(st)
+	await _shot(dir, "t7_after_triple")
+	print("21 next hand %s, remaining %d, stayed %d, can split %s" % [st._player, st._remaining.size(), st._stayed.size(), st.can_split()])
+	var shots := 0
+	while st.phase == TwentyOneStation.Phase.PLAYER:
+		if st.can_split():
+			st.split()
+		elif TwentyOneStation.hand_value(st._player)[0] < 17:
+			st.hit()
+		else:
+			st.stay()
+		await get_tree().process_frame
+		while st._busy:
+			await get_tree().create_timer(0.2).timeout
+			if st.phase == TwentyOneStation.Phase.DEALER and shots < 6:
+				await _shot(dir, "t8_payout_%d" % shots)
+				shots += 1
+		if shots == 0 and st.phase == TwentyOneStation.Phase.PLAYER:
+			await _shot(dir, "t8_playing")
+	await _21_wait(st)
+	await get_tree().create_timer(0.5).timeout
+	await _shot(dir, "t9_round_done")
+	print("21 ROUND: dealer %s, hands %s, cash since the split %+.0f (+5 = the ante, paid before), ledger says %+.0f, checks %s" % [st.dealer_final,
+			st.ledger.map(func(x): return "%s x%d%s %s" % [x.cards, x.mult, " free" if x.free else "", x.outcome]),
+			GameState.currencies.cash - cash0, st.ledger.reduce(func(a, x): return a + x.back - x.paid, 0.0), _21_check(st)])
+	# bulk: all four copies of both Queens, a simple player that splits, doubles 10/11, hits under 17
+	for c in ["q_swords", "q_pentacles"]:
+		while GameState.get_copies(c) < 4:
+			GameState.add_card(c)
+	var n := int(_cmd_arg("hands")) if _cmd_arg("hands") != "" else 60
+	st._shoe.clear()     # a real shuffled shoe from here
+	Engine.time_scale = 12.0
+	var bad := 0
+	var splits := 0
+	var most := 0
+	var doubles := 0
+	for r in n:
+		GameState.currencies.cash = 10000.0
+		var before: float = GameState.currencies.cash
+		st.deal()
+		await _21_wait(st)
+		var hands_seen := 1
+		while st.phase == TwentyOneStation.Phase.PLAYER:
+			var v: int = TwentyOneStation.hand_value(st._player)[0]
+			if st.can_split():
+				st.split()
+				splits += 1
+			elif st.can_double() and (v == 10 or v == 11):
+				st.double_down()
+				doubles += 1
+			elif v < 17:
+				st.hit()
+			else:
+				st.stay()
+			await _21_wait(st)
+		await _21_wait(st)
+		most = maxi(most, st.ledger.size())
+		var delta: float = GameState.currencies.cash - before
+		var led: float = st.ledger.reduce(func(a, x): return a + x.back - x.paid, 0.0)
+		var chk := _21_check(st)
+		if not is_equal_approx(delta, led) or chk != "ok":
+			bad += 1
+			print("21 MISMATCH round %d: cash %+.1f ledger %+.1f %s dealer %s" % [r, delta, led, chk, st.dealer_final])
+	Engine.time_scale = 1.0
+	print("21 BULK %d rounds: splits %d, doubles %d, most hands in a round %d, mismatches %d" % [n, splits, doubles, most, bad])
+	get_tree().quit()
 
 
 ## Simple test player: hit below 17, then stay.
@@ -1043,6 +1130,55 @@ func _play_21_hand(st: TwentyOneStation) -> void:
 		await get_tree().process_frame
 		while st._busy:
 			await get_tree().process_frame
+
+
+## Deal a rigged round: the first four cards (you, dealer, you, dealer's hole), then `next` in order.
+func _21_rig(st: TwentyOneStation, first: Array, next: Array) -> void:
+	await _21_wait(st)
+	var order := first + next
+	var filler := []
+	for i in 30:
+		filler.append("2_clubs")
+	order.reverse()
+	st._shoe = filler + order     # over 15 cards, so it isn't reshuffled
+	st.deal()
+	await _21_wait(st)
+
+
+func _21_wait(st: TwentyOneStation) -> void:
+	await get_tree().process_frame
+	var t := 0
+	while st._busy and t < 3000:
+		await get_tree().process_frame
+		t += 1
+
+
+## Every settled hand checked against Blackjack rules on its own: outcome and money.
+func _21_check(st: TwentyOneStation) -> String:
+	var dv: int = TwentyOneStation.hand_value(st.dealer_final)[0]
+	var d21: bool = st.dealer_final.size() == 2 and dv == 21
+	var ante := float(st.ante())
+	for x in st.ledger:
+		var pv: int = TwentyOneStation.hand_value(x.cards)[0]
+		var natural: bool = x.cards.size() == 2 and pv == 21 and st.ledger.size() == 1 and x.mult == 1 and not x.free
+		var want := ""
+		if pv > 21: want = "bust"
+		elif d21 and natural: want = "push"
+		elif d21: want = "lose"
+		elif natural: want = "blackjack"
+		elif dv > 21 or pv > dv: want = "win"
+		elif pv == dv: want = "push"
+		else: want = "lose"
+		var paid: float = ante * x.mult - (ante if x.free else 0.0)
+		var stake: float = ante * x.mult
+		var back := 0.0
+		match want:
+			"blackjack": back = stake * 1.5 + paid
+			"win": back = stake + paid
+			"push": back = paid
+		if want != x.outcome or not is_equal_approx(paid, x.paid) or not is_equal_approx(back, x.back):
+			return "BAD %s: want %s paid %s back %s, got %s %s %s" % [x.cards, want, paid, back, x.outcome, x.paid, x.back]
+	return "ok"
 
 
 ## The 2 of Spades scene: a New Game player's 10th flip, start to finish.

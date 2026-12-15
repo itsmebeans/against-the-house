@@ -2034,6 +2034,36 @@
    "name": "Spin Time",
    "format": "sec",
    "tooltip label": "The Wheel: Spin Time"
+  },
+  {
+   "card_id": "q_pentacles",
+   "game": "twenty_one",
+   "stat": "double_mult",
+   "L0": 0,
+   "L1": 2,
+   "L2": 3,
+   "L3": 4,
+   "L4": 5,
+   "active": true,
+   "notes": "",
+   "name": "Double Down",
+   "format": "mult",
+   "tooltip label": "21: Double Down"
+  },
+  {
+   "card_id": "q_swords",
+   "game": "twenty_one",
+   "stat": "split_hands",
+   "L0": 0,
+   "L1": 2,
+   "L2": 3,
+   "L3": 4,
+   "L4": 5,
+   "active": true,
+   "notes": "",
+   "name": "Split",
+   "format": "hands",
+   "tooltip label": "21: Split"
   }
  ],
  "game_stats": [
@@ -2246,6 +2276,24 @@
    "stat": "spin_time",
    "value": 11,
    "notes": "The whole spin without a catch, for the 10 of Hearts tooltip only (= spin_accel + spin_full + spin_decel)"
+  },
+  {
+   "game": "twenty_one",
+   "stat": "ante",
+   "value": 5,
+   "notes": ""
+  },
+  {
+   "game": "twenty_one",
+   "stat": "double_mult",
+   "value": 0,
+   "notes": ""
+  },
+  {
+   "game": "twenty_one",
+   "stat": "split_hands",
+   "value": 0,
+   "notes": ""
   }
  ],
  "dialogue": [
@@ -2407,16 +2455,16 @@
    "game": "twenty_one",
    "id": "split",
    "name": "Split",
-   "unlocked_by": "TBD",
-   "status": "Planned",
+   "unlocked_by": "q_swords",
+   "status": "Built",
    "description": "Split a pair into two hands."
   },
   {
    "game": "twenty_one",
    "id": "double_down",
    "name": "Double Down",
-   "unlocked_by": "TBD",
-   "status": "Planned",
+   "unlocked_by": "q_pentacles",
+   "status": "Built",
    "description": "Double the wager for exactly one more card."
   }
  ],
