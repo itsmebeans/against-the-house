@@ -3,7 +3,7 @@
 
 - Locked Modifiers: split unlocked by q_swords, double_down by q_pentacles.
 - Card Modifiers (for the Collection tooltip and the game): double_mult x2..x5, split_hands 2..5.
-- Game Stats: ante (the wager per hand, now there are no wager controls).
+- Game Stats: double_mult, split_hands. (The ante is now top_ante: tools/sheet_update_21_ante.py.)
 """
 import sys
 
@@ -37,8 +37,7 @@ for r in range(hr + 1, ws.max_row + 1):
 
 ws = wb["Game Stats"]
 rows = {(ws.cell(r, 1).value, ws.cell(r, 2).value): r for r in range(3, ws.max_row + 1)}
-for g, st, v, note in [("twenty_one", "ante", 5, "The wager per hand ($). Splitting costs one more; doubling raises a hand's bet"),
-                       ("twenty_one", "double_mult", 0, "A Double Down raises the bet to this x the ante (0 = locked; Queen of Pentacles)"),
+for g, st, v, note in [("twenty_one", "double_mult", 0, "A Double Down raises the bet to this x the ante (0 = locked; Queen of Pentacles)"),
                        ("twenty_one", "split_hands", 0, "Hands a split makes from a pair: the 2nd costs an ante, the rest are free "
                                                         "(0 = locked; Queen of Swords)")]:
     if (g, st) in rows:

@@ -614,6 +614,75 @@ def build_wheel():
     return [base, wheel, face_ob, flip]
 
 
+# ---------------------------------------------------------------------- 21's Ante Chips
+CHIP_R = 0.032          # a casino chip, at the cards' scale (keep in step with twenty_one_station.gd)
+CHIP_H = 0.0075
+CHIPS = [  # value, body colour (linear: these read as deep casino colours under the lamp), notch / print, metal
+    (5, (0.3, 0.003, 0.005), (0.9, 0.88, 0.82), 0.0),
+    (25, (0.004, 0.085, 0.014), (0.9, 0.88, 0.82), 0.0),
+    (100, (0.0015, 0.0015, 0.002), (0.9, 0.88, 0.82), 0.0),
+    (500, (0.045, 0.002, 0.13), (0.9, 0.88, 0.82), 0.0),
+    (1000, (1.0, 0.7, 0.2), (0.01, 0.01, 0.01), 1.0),
+]
+
+
+def _text_mesh(bm, text, size, y, mat):
+    """Flat raised lettering, centred on the chip's top (Godot +Y), reading from +Z (the player's side)."""
+    cu = bpy.data.curves.new("t", type="FONT")
+    cu.body = text
+    cu.size = size
+    cu.align_x = "CENTER"
+    cu.align_y = "CENTER"
+    cu.extrude = 0.0004
+    cu.offset = 0.00035     # thicker strokes, so the value reads at a distance
+    cu.body = text
+    ob = bpy.data.objects.new("t", cu)
+    bpy.context.scene.collection.objects.link(ob)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = ob.evaluated_get(dg).to_mesh()
+    tb = bmesh.new()
+    tb.from_mesh(me)
+    # Blender text lies in XY (Z up = Godot +Y): lift it onto the top face
+    for v in tb.verts:
+        v.co.z += y + 0.0004
+    for f in tb.faces:
+        f.material_index = mat
+    tmp = bpy.data.meshes.new("tmp")
+    tb.to_mesh(tmp)
+    tb.free()
+    bm.from_mesh(tmp)
+    ob.evaluated_get(dg).to_mesh_clear()
+    bpy.data.objects.remove(ob)
+    bpy.data.curves.remove(cu)
+    bpy.data.meshes.remove(tmp)
+
+
+def build_ante_chips():
+    """Chip5, Chip25, Chip100, Chip500, Chip1000: each at the origin, flat (Godot Y up), its value on top.
+    Body, white (black on the gold chip) notches round the edge and onto both faces, a printed ring, raised value."""
+    objs = []
+    for value, body, notch, metal in CHIPS:
+        bm = bmesh.new()
+        gcyl(bm, (0, 0, 0), "y", CHIP_R, CHIP_H, 48, 0)
+        # eight notches: blocks on the rim, wrapping a little onto the top and bottom
+        for k in range(8):
+            a = 2 * math.pi * k / 8
+            v = gbox(bm, 0, 0, 0, 0.0115, CHIP_H + 0.0006, 0.007, 1)
+            vs = list({vv for f in v for vv in f.verts})
+            rot = __import__("mathutils").Matrix.Rotation(a, 3, "Z")
+            bmesh.ops.translate(bm, verts=vs, vec=Vector((0, -(CHIP_R - 0.0028), 0)))
+            bmesh.ops.rotate(bm, verts=vs, cent=(0, 0, 0), matrix=rot)
+        # printed ring on both faces, inside the notches
+        _ring(bm, CHIP_R * 0.7, CHIP_R * 0.73, -CHIP_H / 2 - 0.0002, CHIP_H / 2 + 0.0002, 48, 1)
+        label = "$%d" % value
+        _text_mesh(bm, label, {2: 0.024, 3: 0.021, 4: 0.0175, 5: 0.0142}[len(label)], CHIP_H / 2, 1)
+        # clay chips are matte: the lamp is straight overhead, and a shine turns dark chips brown
+        mats = (material("ChipBody%d" % value, color=body, rough=0.25 if metal else 1.0, metal=metal),
+                material("ChipNotch%d" % value, color=notch, rough=0.55))
+        objs.append(new_obj("Chip%d" % value, bm, mats))
+    return objs
+
+
 def main():
     reset()
     os.makedirs(OUT, exist_ok=True)
@@ -631,6 +700,7 @@ def main():
         "bones_counter": build_bones_counter,
         "collection_tray": build_collection_tray,
         "the_wheel": build_wheel,
+        "ante_chips": build_ante_chips,
     }
     # build only some:  blender ... --python build_props.py -- bones_tray
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

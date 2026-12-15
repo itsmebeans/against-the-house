@@ -362,10 +362,10 @@
    "suit": "spades",
    "rank": "Q",
    "max_copies": 4,
-   "linked_game": "(unique mechanic)",
-   "effect_summary": "",
+   "linked_game": "twenty_one",
+   "effect_summary": "21: Blackjack pays more (2 to 1 / 3 to 1 / 4 to 1 / 5 to 1)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "k_spades": {
    "id": "k_spades",
@@ -518,10 +518,10 @@
    "suit": "diamonds",
    "rank": "Q",
    "max_copies": 4,
-   "linked_game": "(unique mechanic)",
-   "effect_summary": "",
+   "linked_game": "twenty_one",
+   "effect_summary": "21: bigger Ante Chips ($25 / 100 / 500 / 1000)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "k_diamonds": {
    "id": "k_diamonds",
@@ -2064,6 +2064,36 @@
    "name": "Split",
    "format": "hands",
    "tooltip label": "21: Split"
+  },
+  {
+   "card_id": "q_diamonds",
+   "game": "twenty_one",
+   "stat": "top_ante",
+   "L0": 5,
+   "L1": 25,
+   "L2": 100,
+   "L3": 500,
+   "L4": 1000,
+   "active": true,
+   "notes": "Highest Ante Chip: pick any chip up to this before each deal (arrows by the ante circle)",
+   "name": "Ante",
+   "format": "cash",
+   "tooltip label": "21: Highest Ante"
+  },
+  {
+   "card_id": "q_spades",
+   "game": "twenty_one",
+   "stat": "bj_payout",
+   "L0": 1.5,
+   "L1": 2,
+   "L2": 3,
+   "L3": 4,
+   "L4": 5,
+   "active": true,
+   "notes": "Blackjack (21 in your first two cards) pays this x the ante",
+   "name": "Blackjack Pays",
+   "format": "odds",
+   "tooltip label": "21: Blackjack Pays"
   }
  ],
  "game_stats": [
@@ -2155,7 +2185,7 @@
    "game": "twenty_one",
    "stat": "bj_payout",
    "value": 1.5,
-   "notes": "21 in your first two cards pays this x wager (3:2)"
+   "notes": "21 in your first two cards pays this x the ante (1.5 = 3 to 2; Queen of Spades)"
   },
   {
    "game": "twenty_one",
@@ -2279,9 +2309,9 @@
   },
   {
    "game": "twenty_one",
-   "stat": "ante",
+   "stat": "top_ante",
    "value": 5,
-   "notes": "The wager per hand ($). Splitting costs one more; doubling raises a hand's bet"
+   "notes": "Highest Ante Chip you may pick before a deal ($5 / 25 / 100 / 500 / 1000; Queen of Diamonds). The ante is locked in for the hand; splits and Double Downs scale with it"
   },
   {
    "game": "twenty_one",

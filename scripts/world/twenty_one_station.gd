@@ -20,8 +20,16 @@ const TABLE_Y := 0.95
 const FELT_POS := Vector3(0, TABLE_Y, 0.1)
 const FELT_SIZE := Vector2(0.96, 0.6)
 const SHOE_POS := Vector3(0.38, TABLE_Y + 0.03, -0.16)   # the man's side, top-right from above
-const DEALER_Z := -0.12   # rows, relative to the felt centre (dealer = the man's side, top of the screen)
-const PLAYER_Z := 0.1
+const DEALER_Z := -0.16   # rows, relative to the felt centre (dealer = the man's side, top of the screen)
+const PLAYER_Z := 0.04
+const WORDS_Z := -0.062   # the felt's printing, between the two hands
+# the ante: a white circle under your hand with the Ante Chip in it; arrows either side pick the chip
+const ANTE_Z := 0.2
+const CIRCLE_R := 0.064
+const ARROW_X := 0.128
+const CHIPS := [5, 25, 100, 500, 1000]      # art/models/ante_chips.glb: Chip5 ... Chip1000
+const CHIP_SCALE := 1.6
+const CHIP_FLY := 0.3
 const CARD_SCALE := 1.1
 const CARD_GAP := 0.12
 const DEAL_TIME := 0.28
@@ -55,6 +63,10 @@ var _stayed: Array = []      # done and waiting off to the right, in the order t
 var _split_round := false    # a split happened this round: hands move off and on
 var _round_net := 0.0
 var _deal_hint: Label3D
+var _words: Label3D
+var _chip: Node3D
+var _arrows: Dictionary = {}  # -1 / 1 -> {node, area}
+var _round_ante := 0         # the ante locked in for the hand being played
 var ledger: Array = []       # this round's hands as settled: {cards, mult, free, outcome, paid, back} (tests)
 var dealer_final: Array = []
 
@@ -70,14 +82,31 @@ func _ready() -> void:
 	_deal_hint.rotation_degrees = Vector3(-90, 0, 0)
 	_deal_hint.modulate = Color(UiKit.GOLD, 0.8)
 	_deal_hint.text = "Click to deal"
+	_build_ante()
 	_update_labels()
+	_sync_table()
 	GameState.card_changed.connect(func(_id, _n): _refresh_ui())
 	GameState.currency_changed.connect(func(_id, _v): _refresh_ui())
 
 
-## The wager per hand.
+## The ante: the chip in the circle, locked in for the hand once dealt.
 func ante() -> int:
-	return maxi(1, int(GameState.stat(GAME, "ante")))
+	if phase != Phase.IDLE and _round_ante > 0:
+		return _round_ante
+	return chip_value()
+
+
+## The Ante Chips you may pick: every chip up to top_ante (Queen of Diamonds).
+func chips_available() -> Array:
+	var top := GameState.stat(GAME, "top_ante")
+	var out := CHIPS.filter(func(v): return float(v) <= top + 0.001)
+	return out if not out.is_empty() else [CHIPS[0]]
+
+
+func chip_value() -> int:
+	var avail := chips_available()
+	var v := int(GameState.flags.get("twenty_one_chip", CHIPS[0]))
+	return v if v in avail else int(avail[-1] if v > int(avail[-1]) else avail[0])
 
 
 func double_mult() -> int:
@@ -103,16 +132,17 @@ func _build_table() -> void:
 	add_child(felt)
 	# printed on the felt, like a real table
 	var words := Label3D.new()
-	words.text = "BLACKJACK PAYS 3 TO 2\nDEALER STANDS ON 17"
-	words.font_size = 22
-	words.pixel_size = 0.0009
+	words.font_size = 30
+	words.pixel_size = 0.00092
 	words.modulate = Color(UiKit.GOLD, 0.55)
 	words.outline_size = 0
 	words.rotation_degrees = Vector3(-90, 0, 0)
-	words.position = FELT_POS + Vector3(0, 0.002, -0.01)
+	words.position = FELT_POS + Vector3(0, 0.002, WORDS_Z)
 	words.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	words.double_sided = false
 	add_child(words)
+	_words = words
+	_update_words()
 	# the man's deck, face down
 	for i in 4:
 		var c := Props.spawn(Props.CARD)
@@ -137,9 +167,11 @@ func _hand_label(pos: Vector3) -> Label3D:
 
 
 # ------------------------------------------------------------------ interaction
-func on_clicked(_collider: Node) -> void:
+func on_clicked(collider: Node) -> void:
 	if not focused:
 		enter_focus()
+	elif collider and collider.has_meta("ante_arrow"):
+		cycle_chip(int(collider.get_meta("ante_arrow")))
 	elif phase == Phase.IDLE:
 		deal()
 
@@ -190,6 +222,7 @@ func deal() -> void:
 	if not GameState.spend("cash", ante()):
 		float_text("Not enough cash", UiKit.BAD, FELT_POS + Vector3(0, 0.15, 0), 0.5)
 		return
+	_round_ante = chip_value()
 	_busy = true
 	last_result = ""
 	_round_net = 0.0
@@ -508,6 +541,8 @@ func _spawn_card(id: String, at: Vector3) -> Node3D:
 
 ## sideways: a doubled hand's last card lies across, like at a real table.
 func _deal_to(to_player: bool, face_up: bool, sideways := false) -> void:
+	if _shoe.is_empty():
+		_shuffle_shoe()      # a long split round can run the shoe dry: a fresh one
 	var id: String = _shoe.pop_back()
 	var hand: Array = _player if to_player else _dealer
 	var nodes: Array[Node3D] = _player_nodes if to_player else _dealer_nodes
@@ -644,6 +679,112 @@ func _value_text(hand: Array) -> String:
 	return str(hv[0])
 
 
+# ------------------------------------------------------------------ the ante
+func _build_ante() -> void:
+	# a white circle printed on the felt
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = CIRCLE_R - 0.0035
+	tm.outer_radius = CIRCLE_R
+	tm.rings = 48
+	ring.mesh = tm
+	ring.scale = Vector3(1, 0.08, 1)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.92, 0.9, 0.84)
+	m.roughness = 1.0
+	ring.material_override = m
+	ring.position = FELT_POS + Vector3(0, 0.0015, ANTE_Z)
+	add_child(ring)
+	# arrows either side, flat on the felt, gold
+	for d in [-1, 1]:
+		var a := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.034, 0.03, 0.004)
+		a.mesh = pm
+		var am := StandardMaterial3D.new()
+		am.albedo_color = UiKit.GOLD
+		am.roughness = 0.5
+		a.material_override = am
+		# the prism points +Y; lay it flat (pointing -Z), then turn it to point left / right
+		a.rotation = Vector3(-PI / 2, 0, 0)
+		a.rotation.y = -PI / 2 * d
+		a.position = FELT_POS + Vector3(ARROW_X * d, 0.004, ANTE_Z)
+		add_child(a)
+		var area := Props.add_click_box(a, Vector3(0.06, 0.06, 0.4), Vector3(0, 0, 0))
+		area.set_meta("ante_arrow", d)
+		_arrows[d] = {"node": a, "area": area}
+	_chip = _spawn_chip(chip_value())
+	_chip.position = _chip_home()
+
+
+func _chip_home() -> Vector3:
+	return FELT_POS + Vector3(0, 0.0065, ANTE_Z)
+
+
+func _spawn_chip(value: int) -> Node3D:
+	var root := Props.spawn("res://art/models/ante_chips.glb")
+	for c in root.get_children():
+		c.visible = str(c.name) == "Chip%d" % value
+	root.scale = Vector3.ONE * CHIP_SCALE
+	root.set_meta("value", value)
+	add_child(root)
+	return root
+
+
+## An arrow: the chip flies off the other way and the next one (round the unlocked chips) flies in from the
+## arrow's side.
+func cycle_chip(dir: int) -> void:
+	var avail := chips_available()
+	if phase != Phase.IDLE or _busy or avail.size() < 2:
+		return
+	var i := avail.find(chip_value())
+	var v: int = avail[(i + dir + avail.size()) % avail.size()]
+	GameState.flags["twenty_one_chip"] = v
+	var old := _chip
+	var t := create_tween().set_parallel(true)
+	t.tween_property(old, "position:x", FELT_POS.x - OFF_X * dir, CHIP_FLY).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	t.chain().tween_callback(old.queue_free)
+	_chip = _spawn_chip(v)
+	_chip.position = _chip_home() + Vector3(OFF_X * dir, 0, 0)
+	create_tween().tween_property(_chip, "position", _chip_home(), CHIP_FLY).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_refresh_ui()
+	info_changed.emit()
+
+
+## The felt's things that follow the game: arrows, the printing, the chip in the circle.
+func _sync_table() -> void:
+	_update_arrows()
+	_update_words()
+	if is_instance_valid(_chip) and phase == Phase.IDLE and not _busy and int(_chip.get_meta("value", 0)) != chip_value():
+		_chip.queue_free()        # the chosen chip isn't unlocked (a fresh game): show the one in use
+		_chip = _spawn_chip(chip_value())
+		_chip.position = _chip_home()
+
+
+## Arrows only when there's more than one chip to pick, and only between hands (the ante is locked in for one).
+func _update_arrows() -> void:
+	var show := chips_available().size() > 1 and phase == Phase.IDLE and not _busy
+	for d in _arrows:
+		_arrows[d].node.visible = show
+		_arrows[d].area.input_ray_pickable = show
+		(_arrows[d].area.get_child(0) as CollisionShape3D).disabled = not show
+
+
+## "BLACKJACK PAYS 3 TO 2 - DEALER STAYS ON SOFT 17", following the payout (Queen of Spades) and the rule.
+func _update_words() -> void:
+	if not _words:
+		return
+	var soft := "DEALER HITS SOFT 17" if GameState.stat(GAME, "dealer_hits_soft_17") > 0.0 else "DEALER STAYS ON SOFT 17"
+	_words.text = "BLACKJACK PAYS %s  \u2022  %s" % [odds_text(GameState.stat(GAME, "bj_payout")).to_upper(), soft]
+
+
+## 1.5 -> "3 to 2", 2 -> "2 to 1".
+static func odds_text(v: float) -> String:
+	if is_equal_approx(v, roundf(v)):
+		return "%d to 1" % roundi(v)
+	return "%d to 2" % roundi(v * 2.0)
+
+
 # ------------------------------------------------------------------ close-up controls
 ## Four buttons along the bottom: Stay, Hit, Double Down, Split. Locked ones show a padlock and "?"; once
 ## unlocked they show their Queen, so you know which card upgrades them. The hand stacks' counts sit at the
@@ -714,6 +855,7 @@ func _stack_box(title: String) -> Array:
 
 
 func _refresh_ui() -> void:
+	_sync_table()
 	if not is_instance_valid(_ui):
 		return
 	# a Queen gained while sitting here: rebuild the buttons so the lock comes off
@@ -753,7 +895,7 @@ func _refresh_ui() -> void:
 # ------------------------------------------------------------------ panel
 func get_info() -> Array:
 	var rows := [["Ante", "$%d" % ante()],
-			["21 in two cards", "pays 3:2"],
+			["21 in two cards", "pays " + odds_text(GameState.stat(GAME, "bj_payout"))],
 			["Other wins", "pay 1:1"]]
 	if last_result != "":
 		rows.append(["Last hand", last_result])

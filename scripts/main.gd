@@ -1019,6 +1019,37 @@ func _run_21_test(dir: String) -> void:
 	await _shot(dir, "t1_focus_locked")
 	print("21 panel in the close-up: %s ; buttons: %s" % [hud._station_panel.visible,
 			[st._ui_parts.stay.text, st._ui_parts.hit.text, st._ui_parts.double.text, st._ui_parts.split.text]])
+	# Ante Chips: none unlocked -> $5, no arrows; then all four Queens of Diamonds, cycling through
+	print("21 CHIPS at 0 copies: %s, arrows %s" % [st.chips_available(), st._arrows[1].node.visible])
+	for i in 4:
+		GameState.add_card("q_diamonds")
+	await get_tree().process_frame
+	print("21 CHIPS at 4 copies: %s, arrows %s" % [st.chips_available(), st._arrows[1].node.visible])
+	await _shot(dir, "ta_chip_5")
+	for i in 5:
+		st.on_clicked(st._arrows[1].area)
+		await get_tree().create_timer(0.13).timeout
+		await _shot(dir, "ta_fly_%d" % i)
+		await get_tree().create_timer(0.35).timeout
+		await _shot(dir, "ta_chip_%d" % st.chip_value())
+	st.on_clicked(st._arrows[-1].area)
+	await get_tree().create_timer(0.5).timeout
+	print("21 CHIPS left arrow from $5 -> $%d" % st.chip_value())
+	# the ante is locked in for the hand: $25, then try to change it mid-hand
+	GameState.flags["twenty_one_chip"] = 25
+	st._sync_table()
+	var c25: float = GameState.currencies.cash
+	st.deal()
+	await _21_wait(st)
+	st.cycle_chip(1)
+	print("21 LOCKED: dealt at $25 (cash %+.0f), arrows during the hand %s, chip after trying to change it $%d, ante $%d" % [
+			GameState.currencies.cash - c25, st._arrows[1].node.visible, st.chip_value(), st.ante()])
+	await _shot(dir, "tb_hand_at_25")
+	await _play_21_hand(st)
+	await _21_wait(st)
+	print("21 LOCKED round checks %s" % _21_check(st))
+	GameState.flags["twenty_one_chip"] = 5
+	st._sync_table()
 	# Queen of Pentacles while sitting here: Double Down unlocks on the spot
 	GameState.add_card("q_pentacles")
 	await _21_rig(st, ["5_hearts", "10_clubs", "6_spades", "7_diamonds"], ["10_hearts"])
@@ -1077,8 +1108,10 @@ func _run_21_test(dir: String) -> void:
 	print("21 ROUND: dealer %s, hands %s, cash since the split %+.0f (+5 = the ante, paid before), ledger says %+.0f, checks %s" % [st.dealer_final,
 			st.ledger.map(func(x): return "%s x%d%s %s" % [x.cards, x.mult, " free" if x.free else "", x.outcome]),
 			GameState.currencies.cash - cash0, st.ledger.reduce(func(a, x): return a + x.back - x.paid, 0.0), _21_check(st)])
-	# bulk: all four copies of both Queens, a simple player that splits, doubles 10/11, hits under 17
-	for c in ["q_swords", "q_pentacles"]:
+	# bulk: all four copies of the Queens, a $100 ante, a simple player that splits, doubles 10/11, hits under 17
+	GameState.flags["twenty_one_chip"] = 100
+	st._sync_table()
+	for c in ["q_swords", "q_pentacles", "q_spades"]:
 		while GameState.get_copies(c) < 4:
 			GameState.add_card(c)
 	var n := int(_cmd_arg("hands")) if _cmd_arg("hands") != "" else 60
@@ -1116,7 +1149,9 @@ func _run_21_test(dir: String) -> void:
 			bad += 1
 			print("21 MISMATCH round %d: cash %+.1f ledger %+.1f %s dealer %s" % [r, delta, led, chk, st.dealer_final])
 	Engine.time_scale = 1.0
-	print("21 BULK %d rounds: splits %d, doubles %d, most hands in a round %d, mismatches %d" % [n, splits, doubles, most, bad])
+	print("21 BULK %d rounds at $%d, Blackjack pays %s: splits %d, doubles %d, most hands in a round %d, mismatches %d" % [n,
+			st.ante(), TwentyOneStation.odds_text(GameState.stat("twenty_one", "bj_payout")), splits, doubles, most, bad])
+	await _shot(dir, "tz_after_bulk")
 	get_tree().quit()
 
 
@@ -1173,7 +1208,7 @@ func _21_check(st: TwentyOneStation) -> String:
 		var stake: float = ante * x.mult
 		var back := 0.0
 		match want:
-			"blackjack": back = stake * 1.5 + paid
+			"blackjack": back = stake * GameState.stat("twenty_one", "bj_payout") + paid
 			"win": back = stake + paid
 			"push": back = paid
 		if want != x.outcome or not is_equal_approx(paid, x.paid) or not is_equal_approx(back, x.back):
