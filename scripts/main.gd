@@ -1020,21 +1020,42 @@ func _run_21_test(dir: String) -> void:
 	print("21 panel in the close-up: %s ; buttons: %s" % [hud._station_panel.visible,
 			[st._ui_parts.stay.text, st._ui_parts.hit.text, st._ui_parts.double.text, st._ui_parts.split.text]])
 	# Ante Chips: none unlocked -> $5, no arrows; then all four Queens of Diamonds, cycling through
-	print("21 CHIPS at 0 copies: %s, arrows %s" % [st.chips_available(), st._arrows[1].node.visible])
+	var arrows := func() -> String: return "%s%s" % ["<" if st._arrows[-1].node.visible else "-", ">" if st._arrows[1].node.visible else "-"]
+	print("21 CHIPS at 0 copies: %s, arrows %s" % [st.chips_available(), arrows.call()])
 	for i in 4:
 		GameState.add_card("q_diamonds")
 	await get_tree().process_frame
-	print("21 CHIPS at 4 copies: %s, arrows %s" % [st.chips_available(), st._arrows[1].node.visible])
+	print("21 CHIPS at 4 copies: %s, at $%d arrows %s" % [st.chips_available(), st.chip_value(), arrows.call()])
 	await _shot(dir, "ta_chip_5")
-	for i in 5:
+	var walk := []
+	for i in 4:
 		st.on_clicked(st._arrows[1].area)
 		await get_tree().create_timer(0.13).timeout
 		await _shot(dir, "ta_fly_%d" % i)
 		await get_tree().create_timer(0.35).timeout
 		await _shot(dir, "ta_chip_%d" % st.chip_value())
-	st.on_clicked(st._arrows[-1].area)
+		walk.append("$%d %s" % [st.chip_value(), arrows.call()])
+	st.cycle_chip(1)     # past the end: refused
 	await get_tree().create_timer(0.5).timeout
-	print("21 CHIPS left arrow from $5 -> $%d" % st.chip_value())
+	walk.append("right at the end -> $%d" % st.chip_value())
+	for i in 4:
+		st.on_clicked(st._arrows[-1].area)
+		await get_tree().create_timer(0.5).timeout
+		walk.append("$%d %s" % [st.chip_value(), arrows.call()])
+	st.cycle_chip(-1)
+	await get_tree().create_timer(0.5).timeout
+	walk.append("left at the start -> $%d" % st.chip_value())
+	print("21 CHIPS walk: " + ", ".join(walk))
+	# only two chips unlocked: from $25 the right arrow hides
+	GameState.copies["q_diamonds"] = 1
+	GameState.card_changed.emit("q_diamonds", 1)
+	GameState.flags["twenty_one_chip"] = 25
+	st._sync_table()
+	await get_tree().create_timer(0.4).timeout
+	print("21 CHIPS at 1 copy, on $25: arrows %s" % arrows.call())
+	await _shot(dir, "ta_one_copy_25")
+	GameState.copies["q_diamonds"] = 4
+	GameState.card_changed.emit("q_diamonds", 4)
 	# the ante is locked in for the hand: $25, then try to change it mid-hand
 	GameState.flags["twenty_one_chip"] = 25
 	st._sync_table()

@@ -731,14 +731,13 @@ func _spawn_chip(value: int) -> Node3D:
 	return root
 
 
-## An arrow: the chip flies off the other way and the next one (round the unlocked chips) flies in from the
-## arrow's side.
+## An arrow: the chip flies off the other way and the next one flies in from the arrow's side. Left = smaller,
+## right = bigger; it stops at the ends (no wrapping round).
 func cycle_chip(dir: int) -> void:
-	var avail := chips_available()
-	if phase != Phase.IDLE or _busy or avail.size() < 2:
+	if phase != Phase.IDLE or _busy or not can_cycle(dir):
 		return
-	var i := avail.find(chip_value())
-	var v: int = avail[(i + dir + avail.size()) % avail.size()]
+	var avail := chips_available()
+	var v: int = avail[avail.find(chip_value()) + dir]
 	GameState.flags["twenty_one_chip"] = v
 	var old := _chip
 	var t := create_tween().set_parallel(true)
@@ -761,10 +760,17 @@ func _sync_table() -> void:
 		_chip.position = _chip_home()
 
 
-## Arrows only when there's more than one chip to pick, and only between hands (the ante is locked in for one).
+## Whether there's an unlocked chip that way (-1 smaller, 1 bigger).
+func can_cycle(dir: int) -> bool:
+	var avail := chips_available()
+	var i := avail.find(chip_value()) + dir
+	return i >= 0 and i < avail.size()
+
+
+## Each arrow only when there's a chip to switch to its way, and only between hands (the ante is locked in for one).
 func _update_arrows() -> void:
-	var show := chips_available().size() > 1 and phase == Phase.IDLE and not _busy
 	for d in _arrows:
+		var show := can_cycle(d) and phase == Phase.IDLE and not _busy
 		_arrows[d].node.visible = show
 		_arrows[d].area.input_ray_pickable = show
 		(_arrows[d].area.get_child(0) as CollisionShape3D).disabled = not show

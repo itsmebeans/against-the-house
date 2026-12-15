@@ -180,7 +180,7 @@ Every game shows the extras the player hasn't unlocked yet, with a padlock, so t
 - Game Stats: `top_ante`, `bj_payout` (1.5 = 3 to 2), `win_payout`, `decks`, `dealer_hits_soft_17`, `returns_ante`. The dealer peeks for 21. (`max_wager` is unused now.)
 - **The felt:** dealer's hand at the top, then the printing on one line, "BLACKJACK PAYS 3 TO 2 • DEALER STAYS ON SOFT 17". The printing follows `bj_payout` and `dealer_hits_soft_17`. Then your hand, then the ante circle.
 - **Ante Chips** (Queen of Diamonds, `top_ante`): $5 / $25 / $100 / $500 / $1000, one more chip per copy (`art/models/ante_chips.glb`, `build_props.py -- ante_chips`).
-  - The chip sits in a white circle under your hand. Gold arrows either side cycle through the unlocked chips (wrapping round): the chip flies off the other way and the next flies in from the arrow's side. No arrows with only the $5 chip.
+  - The chip sits in a white circle under your hand. Gold arrows either side step through the unlocked chips: left = smaller, right = bigger, stopping at the ends. The chip flies off the other way and the next flies in from the arrow's side. Each arrow shows only when there's an unlocked chip its way (none with only the $5 chip).
   - Pick before the deal. The ante is locked in for the hand (the arrows hide), and splits and Double Downs scale with it. The choice is kept in the save (`twenty_one_chip`).
 - **Blackjack payout** (Queen of Spades, `bj_payout`): 3 to 2 / 2 to 1 / 3 to 1 / 4 to 1 / 5 to 1.
 - A long split round can run the shoe dry: it's reshuffled on the spot.
