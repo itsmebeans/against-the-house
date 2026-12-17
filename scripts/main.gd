@@ -1991,6 +1991,20 @@ func _run_felt_test(dir: String) -> void:
 	await _shot(dir, "z_menu_all_aces_zones")
 	zones.queue_free()
 	await _shot(dir, "z_menu_all_aces")
+	# scroll to the bottom with the mouse wheel, over the list
+	var sc := aesthetics.scroll
+	var at_wheel := sc.get_global_rect().get_center()
+	for i in 12:
+		var w := InputEventMouseButton.new()
+		w.position = at_wheel
+		w.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		w.pressed = true
+		get_viewport().push_input(w, true)
+		await get_tree().process_frame
+	await get_tree().create_timer(0.4).timeout
+	print("FELT menu scroll: wheel down -> %d of %d (bar shown %s)" % [sc.scroll_vertical,
+			int(sc.get_v_scroll_bar().max_value - sc.get_v_scroll_bar().page), sc.get_v_scroll_bar().visible])
+	await _shot(dir, "z_menu_scrolled")
 	get_tree().quit()
 
 

@@ -1,8 +1,8 @@
 class_name AestheticsMenu
 extends Control
 ## The Aesthetics menu: opened by clicking the Ace of Hearts in your left hand (HandCard), over whatever is on
-## screen (the game keeps running behind it). One panel per Ace (each Ace is an aesthetic upgrade), in two
-## columns: its name in white, "Felt Color: Green" in gold, the options as swatches (locked ones under a
+## screen (the game keeps running behind it). A scrolling list (mouse wheel or the bar), one panel per Ace
+## (each Ace is an aesthetic upgrade), in suit order: its name in white, "Felt Color: Green" in gold, the options as swatches (locked ones under a
 ## padlock) and arrows either side to step through the unlocked options. Aces with no aesthetic yet show "?"
 ## for both (the Locked Modifier rule). The arrows don't wrap round: one shows only
 ## when there's an unlocked option that way. Changes apply game-wide at once. Esc, Close or a click outside
@@ -10,6 +10,10 @@ extends Control
 
 signal closed
 
+const LIST_W := 640.0
+const LIST_H := 400.0          # about four panels; the rest scroll (it all fits in the safe area)
+
+var scroll: ScrollContainer
 var _panels: Array = []        # [{entry, value: Label, swatches: HBoxContainer, left: Button, right: Button}]
 
 
@@ -60,16 +64,21 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	box.add_child(v)
-	var title := UiKit.label("AESTHETICS", 24, UiKit.GOLD)
+	var title := UiKit.label("AESTHETICS", 26, UiKit.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 8)
-	v.add_child(grid)
+	scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	scroll.custom_minimum_size = Vector2(LIST_W, LIST_H)
+	_style_bar(scroll.get_v_scroll_bar())
+	v.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
 	for ace in ACES:
-		grid.add_child(_panel(entry_for(ace)))
+		list.add_child(_panel(entry_for(ace)))
 	var close := UiKit.button("Close  [Esc]", func(): closed.emit(), 20)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(close)
@@ -77,13 +86,30 @@ func _ready() -> void:
 	_refresh()
 
 
+## The list's scroll bar: a wooden groove with a gold grabber, wide enough to grab.
+static func _style_bar(bar: VScrollBar) -> void:
+	bar.custom_minimum_size = Vector2(14, 0)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.05, 0.03, 0.02, 0.9)
+	track.set_corner_radius_all(3)
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = Color(UiKit.GOLD, 0.8)
+	grab.set_corner_radius_all(3)
+	var grab_hi := grab.duplicate() as StyleBoxFlat
+	grab_hi.bg_color = UiKit.GOLD
+	bar.add_theme_stylebox_override("scroll", track)
+	bar.add_theme_stylebox_override("grabber", grab)
+	bar.add_theme_stylebox_override("grabber_highlight", grab_hi)
+	bar.add_theme_stylebox_override("grabber_pressed", grab_hi)
+
+
 ## One Ace's panel. An Ace with no aesthetic yet (e = {}) shows "?" and no arrows or swatches.
 func _panel(e: Dictionary) -> Control:
 	var p := PanelContainer.new()
 	var st := UiKit.panel_style(Color(0.06, 0.1, 0.07, 0.95))   # a thin frame: eight of these fit the safe area
-	st.set_content_margin_all(6)
+	st.set_content_margin_all(8)
 	p.add_theme_stylebox_override("panel", st)
-	p.custom_minimum_size = Vector2(440, 0)
+	p.custom_minimum_size = Vector2(LIST_W - 24, 0)   # room for the scroll bar
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	p.add_child(h)
@@ -92,11 +118,11 @@ func _panel(e: Dictionary) -> Control:
 	var mid := VBoxContainer.new()
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
-	mid.add_theme_constant_override("separation", 2)
+	mid.add_theme_constant_override("separation", 4)
 	h.add_child(mid)
 	var known := not e.is_empty()
-	mid.add_child(UiKit.label(str(Data.card(str(e.card)).get("name", e.card)) if known else "?", 20, Color.WHITE))
-	var value := UiKit.label("" if known else "?", 16, UiKit.GOLD)
+	mid.add_child(UiKit.label(str(Data.card(str(e.card)).get("name", e.card)) if known else "?", 24, Color.WHITE))
+	var value := UiKit.label("" if known else "?", 20, UiKit.GOLD)
 	mid.add_child(value)
 	var swatches := HBoxContainer.new()
 	swatches.add_theme_constant_override("separation", 8)
@@ -110,13 +136,13 @@ func _panel(e: Dictionary) -> Control:
 			b.disabled = true
 			b.modulate.a = 0.0
 			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		swatches.custom_minimum_size = Vector2(0, 28)
+		swatches.custom_minimum_size = Vector2(0, 34)
 	return p
 
 
 func _arrow(text: String, e: Dictionary, dir: int) -> Button:
 	var b := UiKit.button(text, func(): step(e, dir), 34)
-	b.custom_minimum_size = Vector2(36, 60)
+	b.custom_minimum_size = Vector2(44, 78)
 	b.focus_mode = Control.FOCUS_NONE
 	return b
 
@@ -155,7 +181,7 @@ func _refresh() -> void:
 			cell.tooltip_text = str(e.names[i]) if i < n else "Locked"
 			var t := TextureRect.new()
 			t.texture = e.swatch.call(i)
-			t.custom_minimum_size = Vector2(22, 22)
+			t.custom_minimum_size = Vector2(28, 28)
 			t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			t.stretch_mode = TextureRect.STRETCH_TILE
 			t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -163,7 +189,7 @@ func _refresh() -> void:
 			cell.add_child(t)
 			if i >= n:   # Locked Modifier rule: a padlock over what isn't unlocked yet
 				t.modulate = Color(0.35, 0.35, 0.35)
-				var lock := UiKit.lock_overlay(15)
+				var lock := UiKit.lock_overlay(18)
 				lock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 				lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				cell.add_child(lock)

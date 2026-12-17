@@ -147,7 +147,7 @@ Hovering a card shows a framed felt panel, the same look as the trays. It's `art
   - It's the real card model (`card.glb` with `cards/a_hearts.png`), lit and rendered in its own SubViewport, like The Fool in the opening.
   - It sits lowered inside the bottom safe zone everywhere (close-ups, the Collection, the shop), except standing at the table, where it rises higher.
   - Hover: a yellow border and it lifts a little. Click: the Aesthetics menu.
-- **The Aesthetics menu** (`AestheticsMenu`) opens over whatever is on screen; the game keeps running behind it. There's one panel per Ace, all eight in two columns, centred in the safe area: its name in white, its setting in gold ("Felt Color: Green"), and the options as swatches, with a padlock on locked ones. Aces with no aesthetic yet show "?" for both.
+- **The Aesthetics menu** (`AestheticsMenu`) opens over whatever is on screen; the game keeps running behind it. It's a scrolling list (mouse wheel or the gold bar), centred in the safe area, with one panel per Ace in suit order: its name in white, its setting in gold ("Felt Color: Green"), and the options as swatches, with a padlock on locked ones. Aces with no aesthetic yet show "?" for both.
   - The arrows either side step through the unlocked options and don't wrap round: one shows only when there's an unlocked option that way.
   - Changes apply game-wide at once. Close it with Esc, Close, or a click outside.
   - Add an Ace in `AestheticsMenu.entries()`.
