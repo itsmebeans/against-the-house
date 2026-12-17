@@ -7,7 +7,7 @@ signal reload_requested
 
 func _ready() -> void:
 	visible = false
-	UiKit.anchor(self, 1.0, 0.0, Vector2(-14, 64), Control.GROW_DIRECTION_BEGIN)
+	UiKit.anchor(self, 1.0, 0.0, Vector2(-UiKit.SAFE_RIGHT, UiKit.SAFE_TOP), Control.GROW_DIRECTION_BEGIN)
 	var v := VBoxContainer.new()
 	add_child(v)
 	v.add_child(UiKit.label("DEBUG  (F1)", 16, UiKit.BAD))

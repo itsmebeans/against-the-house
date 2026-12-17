@@ -147,7 +147,6 @@ func _build_ui() -> void:
 	hud.jump_requested.connect(_jump_to)
 	# the Ace of Hearts in your left hand (once any aesthetic is owned): opens the Aesthetics menu
 	hand_card = HandCard.new()
-	hand_card.avoid = hud._station_panel
 	hud.add_child(hand_card)
 	hand_card.pressed.connect(open_aesthetics)
 	GameState.state_reset.connect(Felt.refresh)   # a loaded game brings its own felt colour
@@ -215,7 +214,7 @@ func _set_mode(m: Mode, instant := false) -> void:
 	hud.set_table_ui_visible(m == Mode.TABLE)
 	if m == Mode.FOCUS:
 		hud.set_focus_ui()
-	hand_card.set_lowered(m == Mode.FOCUS)
+	hand_card.set_raised(m == Mode.TABLE)   # lowered into the bottom safe zone everywhere else
 	collection_tray.set_shown(m == Mode.COLLECTION, dur)
 	_fade_control(shop, m == Mode.SHOP, dur)
 	if m == Mode.TABLE:
@@ -1900,7 +1899,7 @@ func _run_felt_test(dir: String) -> void:
 	await get_tree().create_timer(0.4).timeout
 	await _shot(dir, "f1_ace_in_hand")
 	# hover and click it, as the mouse would
-	var c := hand_card._card
+	var c := hand_card._holder
 	var centre := c.get_global_transform() * (c.size * 0.5)
 	var mv := InputEventMouseMotion.new()
 	mv.position = centre
@@ -1957,7 +1956,7 @@ func _run_felt_test(dir: String) -> void:
 		Felt.choose(4)
 		st.enter_focus()
 		await get_tree().create_timer(1.3).timeout
-		print("FELT %s close-up: card lowered %s, y %.0f" % [g, hand_card._lowered, hand_card._card.position.y])
+		print("FELT %s close-up: card raised %s, y %.0f" % [g, hand_card.is_raised(), hand_card._holder.position.y])
 		await _shot(dir, "h_%s_focus" % g)
 		if g == "dice":
 			var ds := st as DiceStation
@@ -1968,8 +1967,54 @@ func _run_felt_test(dir: String) -> void:
 		await get_tree().create_timer(0.8).timeout
 	_set_mode(Mode.COLLECTION)
 	await get_tree().create_timer(1.0).timeout
+	print("FELT collection: card raised %s" % hand_card.is_raised())
 	await _shot(dir, "h_collection")
+	_set_mode(Mode.SHOP)
+	await get_tree().create_timer(1.0).timeout
+	print("FELT shop: card raised %s" % hand_card.is_raised())
+	await _shot(dir, "h_shop")
+	_set_mode(Mode.TABLE)
+	await get_tree().create_timer(1.0).timeout
+	print("FELT table: card raised %s" % hand_card.is_raised())
+	# the safe zones, drawn over the table and a close-up
+	var zones := _safe_zone_overlay()
+	await _shot(dir, "z_safe_zones_table")
+	var cf: Station = at.call("coin_flip")
+	cf.enter_focus()
+	await get_tree().create_timer(1.3).timeout
+	await _shot(dir, "z_safe_zones_coin_flip")
+	open_aesthetics()
+	await get_tree().create_timer(0.3).timeout
+	var box := (aesthetics.get_child(1) as Control).get_child(0) as Control
+	print("FELT menu inside the safe area: %s (menu %s, safe %s)" % [UiKit.safe_rect(get_viewport().get_visible_rect().size).encloses(box.get_global_rect()),
+			box.get_global_rect(), UiKit.safe_rect(get_viewport().get_visible_rect().size)])
+	await _shot(dir, "z_menu_all_aces_zones")
+	zones.queue_free()
+	await _shot(dir, "z_menu_all_aces")
 	get_tree().quit()
+
+
+## Tests: the four safe zones as translucent red strips over the screen.
+func _safe_zone_overlay() -> Control:
+	var c := Control.new()
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(c)
+	for z in [[0.0, 0.0, 0.0, 1.0, 0, 0, UiKit.SAFE_LEFT, 0], [1.0, 0.0, 1.0, 1.0, -UiKit.SAFE_RIGHT, 0, 0, 0],
+			[0.0, 0.0, 1.0, 0.0, 0, 0, 0, UiKit.SAFE_TOP], [0.0, 1.0, 1.0, 1.0, 0, -UiKit.SAFE_BOTTOM, 0, 0]]:
+		var r := ColorRect.new()
+		r.color = Color(1.0, 0.15, 0.1, 0.22)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.anchor_left = z[0]
+		r.anchor_top = z[1]
+		r.anchor_right = z[2]
+		r.anchor_bottom = z[3]
+		r.offset_left = z[4]
+		r.offset_top = z[5]
+		r.offset_right = z[6]
+		r.offset_bottom = z[7]
+		c.add_child(r)
+	return c
 
 
 ## Yacht:  godot -- --yachttest=<folder> [--rounds=N]   (Play (DEBUG) start, never saves)

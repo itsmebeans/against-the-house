@@ -100,7 +100,9 @@ func _build_goal() -> void:
 
 func _build_station_panel() -> void:
 	_station_panel = PanelContainer.new()
-	UiKit.anchor(_station_panel, 0.0, 1.0, Vector2(14, -14), Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
+	# bottom-right, inside the safe zones (the Ace of Hearts in your hand is bottom-left)
+	UiKit.anchor(_station_panel, 1.0, 1.0, Vector2(-UiKit.SAFE_RIGHT, -UiKit.SAFE_BOTTOM),
+			Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
 	_station_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_station_panel)
 	var v := VBoxContainer.new()
@@ -113,7 +115,7 @@ func _build_station_panel() -> void:
 	_station_rows.add_theme_constant_override("h_separation", 18)
 	v.add_child(_station_rows)
 	_station_hint = UiKit.label("", 13, UiKit.DIM)
-	# long close-up hints wrap, so the panel stays narrow (the Ace of Hearts in your hand sits beside it)
+	# long close-up hints wrap, so the panel stays narrow
 	_station_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_station_hint.custom_minimum_size = Vector2(340, 0)
 	v.add_child(_station_hint)

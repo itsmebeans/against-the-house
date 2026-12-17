@@ -129,17 +129,32 @@ Hovering a card shows a framed felt panel, the same look as the trays. It's `art
 - Built in `CollectionScreen._tooltip_panel()`; `main.gd` shows it beside the mouse when it's over a card on the tray.
 - Re-render only the tooltip art: `blender --background --factory-startup --python tools/blender/render_ui.py -- tooltip`. It also takes `tray` and `scroll`.
 
+### Safe zones (screen layout)
+
+- Strips along each edge of the screen are kept for the HUD's own controls (`UiKit.SAFE_LEFT` / `SAFE_RIGHT` / `SAFE_TOP` / `SAFE_BOTTOM`, in the 1280 x 720 base layout; `UiKit.safe_rect(size)` is the free area):
+  - left and right, 80: the side arrows and the Dice game-switch arrows;
+  - top, 100: the currencies bar and the up arrow;
+  - bottom, 56: the down arrow, and the Ace of Hearts in your hand.
+- Menus, buttons, panels and game assets stay inside the safe area. Game panels sit on the right, clear of the Ace:
+  - the game info panel is bottom-right, and the Modifiers panel top-right, at the zones' edges;
+  - Yacht's scoring hands and 21's hand boxes sit at the zones' edges too;
+  - the Pack Shop panel sits above the bottom zone, and the Aesthetics menu is centred in the safe area.
+- The felt test (`--felttest`) draws the zones in red over the table and a close-up (`_safe_zone_overlay()`), and checks the Aesthetics menu fits inside the safe area.
+
 ### Aesthetics (Aces)
 
-- Aces are aesthetic upgrades. Once you own any Ace, the Ace of Hearts is always in your left hand: bottom-left, tilted, mostly below the edge of the screen, just right of the game's info panel when that's showing (`HandCard`, in the HUD). In a game's close-up it sits lower. Hover: a yellow border and it rises a little. Click: the Aesthetics menu.
-- **The Aesthetics menu** (`AestheticsMenu`) opens over whatever is on screen; the game keeps running behind it. There's one panel per Ace: the card, its name in white, its setting in gold ("Felt Color: Green"), and the options as swatches, with a padlock on locked ones.
+- Aces are aesthetic upgrades. Once you own any aesthetic, the Ace of Hearts is always in your left hand: bottom-left, tilted, mostly below the edge of the screen (`HandCard`, in the HUD).
+  - It's the real card model (`card.glb` with `cards/a_hearts.png`), lit and rendered in its own SubViewport, like The Fool in the opening.
+  - It sits lowered inside the bottom safe zone everywhere (close-ups, the Collection, the shop), except standing at the table, where it rises higher.
+  - Hover: a yellow border and it lifts a little. Click: the Aesthetics menu.
+- **The Aesthetics menu** (`AestheticsMenu`) opens over whatever is on screen; the game keeps running behind it. There's one panel per Ace, all eight in two columns, centred in the safe area: its name in white, its setting in gold ("Felt Color: Green"), and the options as swatches, with a padlock on locked ones. Aces with no aesthetic yet show "?" for both.
   - The arrows either side step through the unlocked options and don't wrap round: one shows only when there's an unlocked option that way.
   - Changes apply game-wide at once. Close it with Esc, Close, or a click outside.
   - Add an Ace in `AestheticsMenu.entries()`.
 - **Ace of Hearts: Felt Color** (`aesthetics` / `felt_colors`, Card Modifiers `a_hearts`): Green, then Red, Blue, Dark Grey, Purple (Tarot, faint gold stars) with 1 to 4 copies. The choice is the `felt_color` flag (saved).
   - Every felt uses a material from `Felt.material()`: the dice, Bones, Yacht and Collection trays (`Props.spawn` swaps any material named `*Felt*`), 21's table and the Coin Flip mat. `Felt.refresh()` repaints them all.
   - The colours are made in Blender from the green felt: `blender --background --factory-startup --python tools/blender/build_felts.py` → `art/textures/felt_<id>.png` (plus `felt_swatches.png` to compare them). Tooltip panels keep their green felt (UI art).
-- The game's info panel wraps long close-up hints so it stays narrow beside the card.
+- The game's info panel (bottom-right) wraps long close-up hints so it stays narrow.
 - Spreadsheet: `python tools/sheet_update_aesthetics.py`. Test: `godot --path . -- --felttest=<folder>`: no card without an Ace; then the card, hover and click (real mouse events), the menu, the arrows at both ends, and each game's felt in each colour.
 
 ### Automation cost (all games)

@@ -559,7 +559,7 @@ func _fill_ui() -> void:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiKit.tooltip_style())
 	panel.custom_minimum_size = Vector2(300, 0)
-	UiKit.anchor(panel, 1.0, 0.42, Vector2(-96, 0), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BOTH)
+	UiKit.anchor(panel, 1.0, 0.42, Vector2(-UiKit.SAFE_RIGHT - 16, 0), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BOTH)
 	_ui.add_child(panel)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 4)

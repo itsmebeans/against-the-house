@@ -1,9 +1,10 @@
 class_name AestheticsMenu
 extends Control
 ## The Aesthetics menu: opened by clicking the Ace of Hearts in your left hand (HandCard), over whatever is on
-## screen (the game keeps running behind it). One panel per Ace (each Ace is an aesthetic upgrade): the card,
-## its name in white, "Felt Color: Green" in gold, the options as swatches (locked ones under a padlock) and
-## arrows either side to step through the unlocked options. The arrows don't wrap round: one shows only
+## screen (the game keeps running behind it). One panel per Ace (each Ace is an aesthetic upgrade), in two
+## columns: its name in white, "Felt Color: Green" in gold, the options as swatches (locked ones under a
+## padlock) and arrows either side to step through the unlocked options. Aces with no aesthetic yet show "?"
+## for both (the Locked Modifier rule). The arrows don't wrap round: one shows only
 ## when there's an unlocked option that way. Changes apply game-wide at once. Esc, Close or a click outside
 ## closes it.
 
@@ -12,14 +13,26 @@ signal closed
 var _panels: Array = []        # [{entry, value: Label, swatches: HBoxContainer, left: Button, right: Button}]
 
 
+## The Aces, in panel order (suit order).
+const ACES := ["a_hearts", "a_spades", "a_diamonds", "a_clubs", "a_cups", "a_swords", "a_pentacles", "a_wands"]
+
+
 ## Every aesthetic upgrade: the Ace that unlocks it, what it changes, and how to read / set it.
+## Add an Ace's aesthetic here; until then its panel shows "?".
 static func entries() -> Array:
 	return [{"card": "a_hearts", "label": "Felt Color", "names": Felt.NAMES, "unlocked": Felt.unlocked,
 			"current": Felt.current, "choose": Felt.choose,
 			"swatch": func(i: int) -> Texture2D: return load(Felt.texture_path(i))}]
 
 
-## Once any Ace is owned, the Ace of Hearts stays in your hand from then on.
+static func entry_for(card: String) -> Dictionary:
+	for e in entries():
+		if e.card == card:
+			return e
+	return {}
+
+
+## Once any aesthetic is owned, the Ace of Hearts stays in your hand from then on.
 static func any_unlocked() -> bool:
 	return entries().any(func(e): return GameState.get_copies(e.card) > 0)
 
@@ -34,21 +47,29 @@ func _ready() -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			closed.emit())
 	add_child(dim)
-	var center := CenterContainer.new()
+	var center := CenterContainer.new()       # centred in the safe area (clear of the safe zones)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.offset_left = UiKit.SAFE_LEFT
+	center.offset_right = -UiKit.SAFE_RIGHT
+	center.offset_top = UiKit.SAFE_TOP
+	center.offset_bottom = -UiKit.SAFE_BOTTOM
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	var box := PanelContainer.new()
-	box.custom_minimum_size = Vector2(620, 0)
 	center.add_child(box)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
+	v.add_theme_constant_override("separation", 8)
 	box.add_child(v)
-	var title := UiKit.label("AESTHETICS", 28, UiKit.GOLD)
+	var title := UiKit.label("AESTHETICS", 24, UiKit.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	for e in entries():
-		v.add_child(_panel(e))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 8)
+	v.add_child(grid)
+	for ace in ACES:
+		grid.add_child(_panel(entry_for(ace)))
 	var close := UiKit.button("Close  [Esc]", func(): closed.emit(), 20)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(close)
@@ -56,38 +77,46 @@ func _ready() -> void:
 	_refresh()
 
 
+## One Ace's panel. An Ace with no aesthetic yet (e = {}) shows "?" and no arrows or swatches.
 func _panel(e: Dictionary) -> Control:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiKit.tooltip_style())
+	var st := UiKit.panel_style(Color(0.06, 0.1, 0.07, 0.95))   # a thin frame: eight of these fit the safe area
+	st.set_content_margin_all(6)
+	p.add_theme_stylebox_override("panel", st)
+	p.custom_minimum_size = Vector2(440, 0)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 16)
+	h.add_theme_constant_override("separation", 12)
 	p.add_child(h)
 	var left := _arrow("<", e, -1)
 	h.add_child(left)
-	var card := CardView.new(str(e.card), Vector2(84, 118))
-	card.setup(str(e.card), CardView.State.OWNED)
-	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(card)
 	var mid := VBoxContainer.new()
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
-	mid.add_theme_constant_override("separation", 8)
+	mid.add_theme_constant_override("separation", 2)
 	h.add_child(mid)
-	mid.add_child(UiKit.label(str(Data.card(str(e.card)).get("name", e.card)), 26, Color.WHITE))
-	var value := UiKit.label("", 22, UiKit.GOLD)
+	var known := not e.is_empty()
+	mid.add_child(UiKit.label(str(Data.card(str(e.card)).get("name", e.card)) if known else "?", 20, Color.WHITE))
+	var value := UiKit.label("" if known else "?", 16, UiKit.GOLD)
 	mid.add_child(value)
 	var swatches := HBoxContainer.new()
 	swatches.add_theme_constant_override("separation", 8)
 	mid.add_child(swatches)
 	var right := _arrow(">", e, 1)
 	h.add_child(right)
-	_panels.append({"entry": e, "value": value, "swatches": swatches, "left": left, "right": right})
+	if known:
+		_panels.append({"entry": e, "value": value, "swatches": swatches, "left": left, "right": right})
+	else:
+		for b in [left, right]:   # nothing to step through yet
+			b.disabled = true
+			b.modulate.a = 0.0
+			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		swatches.custom_minimum_size = Vector2(0, 28)
 	return p
 
 
 func _arrow(text: String, e: Dictionary, dir: int) -> Button:
 	var b := UiKit.button(text, func(): step(e, dir), 34)
-	b.custom_minimum_size = Vector2(56, 118)
+	b.custom_minimum_size = Vector2(36, 60)
 	b.focus_mode = Control.FOCUS_NONE
 	return b
 
@@ -126,7 +155,7 @@ func _refresh() -> void:
 			cell.tooltip_text = str(e.names[i]) if i < n else "Locked"
 			var t := TextureRect.new()
 			t.texture = e.swatch.call(i)
-			t.custom_minimum_size = Vector2(40, 40)
+			t.custom_minimum_size = Vector2(22, 22)
 			t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			t.stretch_mode = TextureRect.STRETCH_TILE
 			t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -134,7 +163,7 @@ func _refresh() -> void:
 			cell.add_child(t)
 			if i >= n:   # Locked Modifier rule: a padlock over what isn't unlocked yet
 				t.modulate = Color(0.35, 0.35, 0.35)
-				var lock := UiKit.lock_overlay(22)
+				var lock := UiKit.lock_overlay(15)
 				lock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 				lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				cell.add_child(lock)

@@ -32,7 +32,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shop_panel = PanelContainer.new()
-	UiKit.anchor(_shop_panel, 0.5, 1.0, Vector2(0, -16), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	# above the bottom safe zone (the Ace of Hearts in your hand shows below it)
+	UiKit.anchor(_shop_panel, 0.5, 1.0, Vector2(0, -UiKit.SAFE_BOTTOM), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	_shop_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_shop_panel)
 	var v := VBoxContainer.new()

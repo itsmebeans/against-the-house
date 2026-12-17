@@ -81,6 +81,21 @@ static func button_style(bg: Color) -> StyleBoxFlat:
 ## A card's rank and suit, e.g. "2" + the Pentacles icon, so a menu shows which card drives a value.
 ## Major Arcana use their numeral and their own icon ("XX" + Judgement).
 ## Currency icons: Cash is a bright green so it stands out; Blood is red; the rest keep their own look.
+## Safe zones: strips along each edge of the screen (in the 1280 x 720 base layout) kept for the HUD's own
+## controls - the side arrows (and the Dice game-switch arrows) left and right, the currencies bar and the
+## up arrow at the top, the down arrow at the bottom. Menus, buttons, panels and game assets stay inside
+## safe_rect(). (The Ace of Hearts in your hand lives in the bottom zone; it only rises out of it at the table.)
+const SAFE_LEFT := 80.0
+const SAFE_RIGHT := 80.0
+const SAFE_TOP := 100.0
+const SAFE_BOTTOM := 56.0
+
+
+## The part of a screen of this size (UI units) that's free of the safe zones.
+static func safe_rect(screen: Vector2) -> Rect2:
+	return Rect2(SAFE_LEFT, SAFE_TOP, screen.x - SAFE_LEFT - SAFE_RIGHT, screen.y - SAFE_TOP - SAFE_BOTTOM)
+
+
 const CASH_GREEN := Color(0.25, 1.0, 0.35)
 const CARDBOARD_BROWN := Color(0.86, 0.68, 0.46)   # light brown, on every Cardboard icon
 

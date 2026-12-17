@@ -810,10 +810,10 @@ func make_focus_ui() -> Control:
 	spl.custom_minimum_size.x = 150
 
 	var left := _stack_box("Remaining Hands")
-	UiKit.anchor(left[0], 0.0, 0.5, Vector2(20, 0), Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BOTH)
+	UiKit.anchor(left[0], 0.0, 0.5, Vector2(UiKit.SAFE_LEFT, 0), Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BOTH)
 	root.add_child(left[0])
 	var right := _stack_box("Stayed Hands")
-	UiKit.anchor(right[0], 1.0, 0.5, Vector2(-20, 0), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BOTH)
+	UiKit.anchor(right[0], 1.0, 0.5, Vector2(-UiKit.SAFE_RIGHT, 0), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BOTH)
 	root.add_child(right[0])
 
 	_ui = root

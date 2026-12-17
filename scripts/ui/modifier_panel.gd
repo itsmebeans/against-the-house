@@ -20,7 +20,7 @@ func _init(game_id: String) -> void:
 
 
 func _ready() -> void:
-	UiKit.anchor(self, 1.0, 0.0, Vector2(-16, 64), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
+	UiKit.anchor(self, 1.0, 0.0, Vector2(-UiKit.SAFE_RIGHT, UiKit.SAFE_TOP), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
 	custom_minimum_size = Vector2(300, 0)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	var v := VBoxContainer.new()
