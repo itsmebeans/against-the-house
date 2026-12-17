@@ -82,12 +82,15 @@ static func button_style(bg: Color) -> StyleBoxFlat:
 ## Major Arcana use their numeral and their own icon ("XX" + Judgement).
 ## Currency icons: Cash is a bright green so it stands out; Blood is red; the rest keep their own look.
 const CASH_GREEN := Color(0.25, 1.0, 0.35)
+const CARDBOARD_BROWN := Color(0.86, 0.68, 0.46)   # light brown, on every Cardboard icon
 
 
 static func currency_tint(id: String) -> Color:
 	match id:
 		"cash":
 			return CASH_GREEN
+		"cardboard":
+			return CARDBOARD_BROWN
 	# the Minor Arcana currencies take their suit's colour (Glass = Cups, Steel = Swords, Blood = Pentacles,
 	# Karma = Wands), a little lighter so they read on the dark HUD
 	var suit := str(Data.currencies.get(id, {}).get("linked_suit", ""))

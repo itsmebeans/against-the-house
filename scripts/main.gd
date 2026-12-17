@@ -1387,13 +1387,36 @@ func _coin_test(dir: String) -> void:
 func _automation_test(st: CoinFlipStation) -> void:
 	Engine.time_scale = 10.0
 	GameState.add_card("2_cups")                 # every 10s
+	GameState.add_currency("glass", 50.0 - GameState.get_currency("glass"))
 	_set_mode(Mode.COLLECTION)
 	await get_tree().process_frame
 	var f0 := st.flips
 	var c0: float = GameState.currencies.cash
+	var g0 := GameState.get_currency("glass")
 	await get_tree().create_timer(30.0).timeout  # 30 game seconds
 	var auto_flips := st.flips - f0
-	print("AUTO 1 copy: %d flips in 30s while %s (expect 2-3)" % [auto_flips, "watched" if st.watched else "off screen"])
+	print("AUTO 1 copy: %d flips landed in 30s while %s (expect 2-3), glass spent %.0f (1 a flip: %s)" % [auto_flips,
+			"watched" if st.watched else "off screen", g0 - GameState.get_currency("glass"),
+			is_equal_approx(g0 - GameState.get_currency("glass"), float(auto_flips + (1 if st.flipping else 0)))])   # one may be in the air
+	# out of Glass: automation waits; a manual flip still works
+	GameState.add_currency("glass", -GameState.get_currency("glass"))
+	await get_tree().create_timer(2.5).timeout
+	f0 = st.flips
+	await get_tree().create_timer(25.0).timeout
+	print("AUTO with 0 glass: %d flips in 25s (expect 0)" % (st.flips - f0))
+	Engine.time_scale = 1.0
+	_set_mode(Mode.TABLE)
+	await get_tree().create_timer(0.8).timeout
+	st.enter_focus()
+	await get_tree().create_timer(1.2).timeout
+	await _shot(_shots_dir, "3c_auto_cost_no_glass")
+	GameState.add_currency("glass", 50.0)
+	await get_tree().create_timer(0.3).timeout
+	await _shot(_shots_dir, "3c_auto_cost")
+	st.leave_focus()
+	_set_mode(Mode.COLLECTION)
+	await get_tree().create_timer(0.8).timeout
+	Engine.time_scale = 10.0
 	for i in 3:
 		GameState.add_card("2_cups")             # no delay
 	f0 = st.flips

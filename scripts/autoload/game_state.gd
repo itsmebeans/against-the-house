@@ -304,6 +304,13 @@ func can_afford_all(costs: Array) -> bool:
 	return true
 
 
+## Game-wide: what one automated play (roll / deal / spin / flip) costs on top of the game's own cost
+## (Config automation_cost of automation_currency: 1 Glass). [[currency, amount]], or [] if free.
+func automation_cost() -> Array:
+	var n := Data.cfg_f("automation_cost", 1.0)
+	return [[str(Data.cfg("automation_currency", "glass")), n]] if n > 0.0 else []
+
+
 func spend_all(costs: Array) -> bool:
 	if not can_afford_all(costs):
 		return false

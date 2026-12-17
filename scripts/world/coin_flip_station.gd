@@ -182,7 +182,8 @@ func heads_win() -> float:
 func flip(auto := false) -> void:
 	if flipping or GameState.ended:
 		return
-	if not GameState.spend("cash", coin_value()):
+	# an automated flip also pays the game-wide automation cost (1 Glass); short of it, automation waits
+	if not GameState.spend_all([["cash", coin_value()]] + (GameState.automation_cost() if auto else [])):
 		if not auto and watched:
 			float_text("Not enough cash", UiKit.BAD, _text_pos(), 0.5)
 		return

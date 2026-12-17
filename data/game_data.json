@@ -20,7 +20,9 @@
   "debug_start_karma": 100,
   "debug_start_cardboard": 1000,
   "debug_start_glass": 100,
-  "debug_start_steel": 100
+  "debug_start_steel": 100,
+  "automation_cost": 1,
+  "automation_currency": "glass"
  },
  "currencies": {
   "cash": {

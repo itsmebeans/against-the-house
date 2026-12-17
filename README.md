@@ -129,9 +129,15 @@ Hovering a card shows a framed felt panel, the same look as the trays. It's `art
 - Built in `CollectionScreen._tooltip_panel()`; `main.gd` shows it beside the mouse when it's over a card on the tray.
 - Re-render only the tooltip art: `blender --background --factory-startup --python tools/blender/render_ui.py -- tooltip`. It also takes `tray` and `scroll`.
 
+### Automation cost (all games)
+
+- Every automated play (roll / deal / spin / flip) costs 1 Glass on top of the game's own cost: Config `automation_cost` of `automation_currency` (`GameState.automation_cost()`). Short of it, automation waits; playing by hand is unaffected.
+- The cost shows on the automation ON/OFF toggle in the game's Modifiers panel (Glass icon and amount), in red when you can't cover it. Any toggle in a `ModifierPanel` shows it, so a new game's automation gets it for free; its automated play must pay `GameState.automation_cost()` with its own cost (see `CoinFlipStation.flip(auto)`).
+- Spreadsheet: `python tools/sheet_update_automation.py`. The screenshot test checks 1 Glass per automated flip and no flips at 0 Glass.
+
 ### Colours
 
-- Cash's icon is bright green everywhere (`UiKit.currency_tint()`). The Minor Arcana currencies take their suit's colour (from `linked_suit` in the Currencies tab): Glass = Cups, Steel = Swords, Blood = Pentacles, Karma = Wands.
+- Cash's icon is bright green everywhere and Cardboard's is light brown (`UiKit.currency_tint()`, `UiKit.CARDBOARD_BROWN`). The Minor Arcana currencies take their suit's colour (from `linked_suit` in the Currencies tab): Glass = Cups, Steel = Swords, Blood = Pentacles, Karma = Wands.
 - Suit names in menus take the suit's colour: pack names, card names, Dice menu rows (`UiKit.suit_ui_color()`, `UiKit.suit_in()`). Spades stays light, because black doesn't read on dark wood.
 - In his dialogue, suit names are bold and in the suit's colour; Spades is black with a light outline (`UiKit.suit_bbcode(text, true)`).
 

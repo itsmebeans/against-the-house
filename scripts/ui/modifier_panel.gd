@@ -31,6 +31,10 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 5)
 	v.add_child(_list)
 	GameState.card_changed.connect(func(_id, _c): _rebuild())
+	# the automation cost on a toggle turns red when you can't cover it
+	GameState.currency_changed.connect(func(id, _v):
+		if not toggles.is_empty() and GameState.automation_cost().any(func(c): return c[0] == id):
+			_rebuild())
 	_rebuild()
 
 
@@ -119,6 +123,11 @@ func _row(r: Dictionary) -> Control:
 		b.add_theme_color_override("font_color", UiKit.GOLD if on else UiKit.DIM)
 		b.tooltip_text = "Switch %s on or off" % str(r.get("name", stat_name))
 		row.add_child(b)
+		# what each automated play costs (game-wide, e.g. 1 Glass): red when you can't cover it
+		for cost in GameState.automation_cost():
+			var short := GameState.get_currency(cost[0]) < float(cost[1])
+			row.add_child(UiKit.icon(Data.currency_icon(cost[0]), 16, UiKit.currency_tint(cost[0])))
+			row.add_child(UiKit.label(Data.format_amount(cost[1]), 14, UiKit.BAD if short else UiKit.INK))
 		if not on:
 			val.text = "Off"
 			val.add_theme_color_override("font_color", UiKit.DIM)

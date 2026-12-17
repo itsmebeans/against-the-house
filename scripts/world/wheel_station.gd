@@ -236,7 +236,7 @@ func _flat_label(text: String, size: float) -> Label3D:
 func _flat_icon(cur: String, size: float) -> Sprite3D:
 	var sp := Sprite3D.new()
 	sp.texture = Data.currency_icon(cur)
-	sp.modulate = UiKit.currency_tint(cur) if cur != "cardboard" else Color(1.0, 0.9, 0.75)
+	sp.modulate = UiKit.currency_tint(cur)
 	sp.pixel_size = size / maxf(sp.texture.get_width(), 1)
 	sp.double_sided = false
 	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST

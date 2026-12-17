@@ -591,7 +591,7 @@ func _fill_ui() -> void:
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(name_l)
-		var ic := UiKit.icon(Data.currency_icon("cardboard"), 20, Color(1.0, 0.9, 0.75))
+		var ic := UiKit.icon(Data.currency_icon("cardboard"), 20, UiKit.currency_tint("cardboard"))
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(ic)
 		var amt := UiKit.label(Data.format_amount(hand_pay(h[0])), 20)
