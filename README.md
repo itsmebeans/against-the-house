@@ -334,8 +334,9 @@ Score labels, hand totals, cost tags and pops made in a close-up only show while
   - A hand counts when the dice contain it: a Full House also lights Pair, Two Pair and Three of a Kind.
   - After a roll the hands you made light up gold. Click one to take its Cardboard; that ends the round and the dice come back to your rows.
   - Nothing lit and no Re-Rolls left: "No score", and the round is over.
-- **Re-Roll** (9 of Hearts, `rerolls` 0 / 1 / 2 / 3 / 4, Locked Modifier `reroll`): the button next to Roll, a locked "?" until unlocked. Free, and it re-tosses every die that isn't locked. It shows how many are left (`x2`).
+- **Re-Roll** (9 of Clubs, `rerolls` 0 / 1 / 2 / 3 / 4, Locked Modifier `reroll`): the button next to Roll, a locked "?" until unlocked. Free, and it re-tosses every die that isn't locked. It shows how many are left (`x2`).
 - **Lock dice** (9 of Swords, `locks` 0 / 1 / 2 / 3 / 4, Locked Modifier `lock`): after a roll, click a die in the tray to lock it (a gold disc under it, a padlock over it), and click again to unlock. Locked dice stay put on a Re-Roll; settled dice are frozen, so the new ones bounce off them. A box left of Roll shows your locks: gold padlocks are spare, dim ones are in use.
+- **Payout Multiplier** (9 of Spades, `payout_mult` x1 / x2 / x3 / x4 / x5): every hand's Cardboard is multiplied (`YachtGame.hand_pay()`). The panel's amounts include it, with "9♠ Payout x2" under its title once above x1.
 - If the table is rebuilt mid-round, the best lit hand is taken.
 - Spreadsheet: `python tools/sheet_update_yacht.py`, then `python tools/export_data.py`.
-- Test: `godot --path . -- --yachttest=<folder> [--rounds=N]`. It checks the scoring rules by hand, clicks dice in the rows and in the tray through the real picking, and checks that locked dice stay put through a Re-Roll. Then it plays N rounds with 2 Re-Rolls and 2 Locks, checking cash and Cardboard each round.
+- Test: `godot --path . -- --yachttest=<folder> [--rounds=N]`. It checks the scoring rules by hand, clicks dice in the rows and in the tray through the real picking, and checks that locked dice stay put through a Re-Roll. Then it plays N rounds with 2 Re-Rolls, 2 Locks and Payout x3, checking cash and Cardboard each round.

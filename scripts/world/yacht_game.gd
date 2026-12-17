@@ -7,7 +7,7 @@ extends Node3D
 ## ante for those 5 dice - and tosses them. The scoring hands on the right light up for what you rolled:
 ## click one to take its Cardboard (Game Stats hand_*). That ends the round and the dice come back to you.
 ## Nothing lit and no Re-Rolls left: the round is lost.
-## 9 of Hearts: free Re-Rolls (the button by Roll; "?" until unlocked) re-toss every die that isn't locked.
+## 9 of Clubs: free Re-Rolls (the button by Roll; "?" until unlocked) re-toss every die that isn't locked.
 ## 9 of Swords: click dice in the tray to lock them (a gold disc and a padlock); they stay put on a Re-Roll.
 
 signal changed
@@ -64,7 +64,7 @@ func _ready() -> void:
 	GameState.card_changed.connect(func(id, _c):
 		if str(id).begins_with("6_") and not rolling and not in_round:
 			build_row()
-		if id in ["9_hearts", "9_swords"]:
+		if id in ["9_clubs", "9_swords", "9_spades"]:
 			_fill_ui()
 		changed.emit())
 	changed.connect(_refresh_ui)
@@ -336,7 +336,7 @@ func _finish() -> void:
 func claim(hand: String, animate := true) -> void:
 	if rolling or not in_round or hand not in claimable:
 		return
-	var win := GameState.stat(GAME, "hand_" + hand)
+	var win := hand_pay(hand)
 	GameState.add_currency("cardboard", win)
 	if GameState.returns_ante(GAME):
 		for c in buy_in():
@@ -433,6 +433,11 @@ static func hands_for(values: Array) -> Array:
 		if ok:
 			out.append(h[0])
 	return out
+
+
+## The Cardboard a hand pays: its Game Stats hand_<id> x the Payout Multiplier (9 of Spades).
+static func hand_pay(id: String) -> float:
+	return GameState.stat(GAME, "hand_" + id) * GameState.stat(GAME, "payout_mult")
 
 
 static func hand_name(id: String) -> String:
@@ -562,6 +567,14 @@ func _fill_ui() -> void:
 	var title := UiKit.label("[placeholder] Scoring Hands", 20, UiKit.DIM)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	list.add_child(title)
+	var mult := GameState.stat(GAME, "payout_mult")
+	if mult > 1.0:   # 9 of Spades: the amounts below already include it
+		var m := HBoxContainer.new()
+		m.alignment = BoxContainer.ALIGNMENT_CENTER
+		m.add_theme_constant_override("separation", 8)
+		m.add_child(UiKit.card_tag("9_spades", 20))
+		m.add_child(UiKit.label("Payout x" + Data.format_amount(mult), 20, UiKit.GOLD))
+		list.add_child(m)
 	_hand_buttons = {}
 	for h in HANDS:
 		var b := Button.new()
@@ -581,7 +594,7 @@ func _fill_ui() -> void:
 		var ic := UiKit.icon(Data.currency_icon("cardboard"), 20, Color(1.0, 0.9, 0.75))
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(ic)
-		var amt := UiKit.label(Data.format_amount(GameState.stat(GAME, "hand_" + h[0])), 20)
+		var amt := UiKit.label(Data.format_amount(hand_pay(h[0])), 20)
 		amt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(amt)
 		b.add_child(row)
@@ -620,7 +633,7 @@ func _refresh_ui() -> void:
 		for c in r.get_children():
 			c.queue_free()
 		var on := can_reroll()
-		r.add_child(UiKit.card_tag("9_hearts", 20))
+		r.add_child(UiKit.card_tag("9_clubs", 20))
 		r.add_child(UiKit.label("Re-Roll", 24, UiKit.GOLD if on else UiKit.DIM))
 		# how many are left this round (all of them between rounds)
 		r.add_child(UiKit.label("x%d" % (rerolls_left if in_round else max_rerolls()), 20, UiKit.INK if on else UiKit.DIM))

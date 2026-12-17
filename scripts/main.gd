@@ -1893,14 +1893,15 @@ func _run_yacht_test(dir: String) -> void:
 		print("YACHT lock with none: locked %s" % [y.locked])
 		y._hand_buttons[best].pressed.emit()
 		print("YACHT took %s: cardboard %+.0f (want %+.0f), in round %s, dice back %s" % [best,
-				GameState.get_currency("cardboard") - cb0, GameState.stat("yacht", "hand_" + best), y.in_round, y._dice.is_empty()])
+				GameState.get_currency("cardboard") - cb0, YachtGame.hand_pay(best), y.in_round, y._dice.is_empty()])
 		await get_tree().create_timer(0.3).timeout
 		await _shot(dir, "y5_scored")
 	# 9 of Hearts and 9 of Swords, two copies each
-	for c in ["9_hearts", "9_hearts", "9_swords", "9_swords"]:
+	for c in ["9_clubs", "9_clubs", "9_swords", "9_swords", "9_spades", "9_spades"]:
 		GameState.add_card(c)
 	await get_tree().create_timer(0.3).timeout
-	print("YACHT with the 9s: rerolls %d, locks %d" % [y.max_rerolls(), y.max_locks()])
+	print("YACHT with the 9s: rerolls %d, locks %d, payout x%s, Yacht pays %s" % [y.max_rerolls(), y.max_locks(),
+			GameState.stat("yacht", "payout_mult"), YachtGame.hand_pay("yacht")])
 	await _shot(dir, "y6_nines")
 	y.roll()
 	await _yacht_wait(y)
@@ -1966,12 +1967,12 @@ func _run_yacht_test(dir: String) -> void:
 			got = y.claimable[-1]
 			y.claim(got)
 		tally[got] = int(tally.get(got, 0)) + 1
-		var want_card := 0.0 if got == "none" else GameState.stat("yacht", "hand_" + got)
+		var want_card := 0.0 if got == "none" else GameState.stat("yacht", "hand_" + got) * 3.0   # 2 Nines of Spades
 		if absf(GameState.currencies.cash - cash0 + cost) > 0.001 or absf(GameState.get_currency("cardboard") - card0 - want_card) > 0.001 \
 				or y.in_round or YachtGame.hands_for(y.last_values) != ([] if got == "none" else YachtGame.hands_for(y.last_values)):
 			bad += 1
 			print("YACHT MISMATCH round %d: %s got %s" % [r, y.last_values, got])
-	print("YACHT BULK %d rounds (2 Re-Rolls, 2 Locks): best hands %s, mismatches %d" % [n, tally, bad])
+	print("YACHT BULK %d rounds (2 Re-Rolls, 2 Locks, Payout x3): best hands %s, mismatches %d" % [n, tally, bad])
 	await _shot(dir, "yz_after_bulk")
 	get_tree().quit()
 

@@ -170,10 +170,10 @@
    "suit": "hearts",
    "rank": "9",
    "max_copies": 4,
-   "linked_game": "yacht",
-   "effect_summary": "Yacht: free Re-Rolls (1 / 2 / 3 / 4)",
+   "linked_game": "TBD",
+   "effect_summary": "",
    "unlocks": "",
-   "status": "Built"
+   "status": "Planned"
   },
   "10_hearts": {
    "id": "10_hearts",
@@ -326,10 +326,10 @@
    "suit": "spades",
    "rank": "9",
    "max_copies": 4,
-   "linked_game": "TBD",
-   "effect_summary": "",
+   "linked_game": "yacht",
+   "effect_summary": "Yacht: Payout Multiplier (x2 / x3 / x4 / x5)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "10_spades": {
    "id": "10_spades",
@@ -638,10 +638,10 @@
    "suit": "clubs",
    "rank": "9",
    "max_copies": 4,
-   "linked_game": "TBD",
-   "effect_summary": "",
+   "linked_game": "yacht",
+   "effect_summary": "Yacht: free Re-Rolls (1 / 2 / 3 / 4)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "10_clubs": {
    "id": "10_clubs",
@@ -2096,7 +2096,7 @@
    "tooltip label": "21: Blackjack Pays"
   },
   {
-   "card_id": "9_hearts",
+   "card_id": "9_clubs",
    "game": "yacht",
    "stat": "rerolls",
    "L0": 0,
@@ -2124,6 +2124,21 @@
    "name": "Dice Locks",
    "format": "locks",
    "tooltip label": "Yacht: Dice Locks"
+  },
+  {
+   "card_id": "9_spades",
+   "game": "yacht",
+   "stat": "payout_mult",
+   "L0": 1,
+   "L1": 2,
+   "L2": 3,
+   "L3": 4,
+   "L4": 5,
+   "active": true,
+   "notes": "Every Yacht hand's Cardboard is multiplied by this",
+   "name": "Payout Multiplier",
+   "format": "mult",
+   "tooltip label": "Yacht: Payout"
   }
  ],
  "game_stats": [
@@ -2420,6 +2435,12 @@
    "stat": "returns_ante",
    "value": 0,
    "notes": "1 = scoring also gives the buy-in back. Game-wide rule: 0 (winnings only)"
+  },
+  {
+   "game": "yacht",
+   "stat": "payout_mult",
+   "value": 1,
+   "notes": "Every hand's Cardboard is multiplied by this (9 of Spades)"
   }
  ],
  "dialogue": [
@@ -2597,7 +2618,7 @@
    "game": "yacht",
    "id": "reroll",
    "name": "Re-Roll",
-   "unlocked_by": "9_hearts",
+   "unlocked_by": "9_clubs",
    "status": "Built",
    "description": "Re-roll the dice that aren't locked, free (1 to 4 a round)."
   },
