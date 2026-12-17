@@ -73,6 +73,8 @@ func _ready() -> void:
 		_run_dice_test(_cmd_arg("dicetest"))
 	elif _cmd_arg("bonestest") != "":
 		_run_bones_test(_cmd_arg("bonestest"))
+	elif _cmd_arg("woodtest") != "":
+		_run_wood_test(_cmd_arg("woodtest"))
 	elif _cmd_arg("felttest") != "":
 		_run_felt_test(_cmd_arg("felttest"))
 	elif _cmd_arg("yachttest") != "":
@@ -150,6 +152,7 @@ func _build_ui() -> void:
 	hud.add_child(hand_card)
 	hand_card.pressed.connect(open_aesthetics)
 	GameState.state_reset.connect(Felt.refresh)   # a loaded game brings its own felt colour
+	GameState.state_reset.connect(TableWood.refresh)   # ... and table wood
 
 	collection_tray = CollectionTray3D.new()
 	world.rig.add_child(collection_tray)
@@ -1878,6 +1881,65 @@ func _run_dice_test(dir: String) -> void:
 
 
 ## Title, options, every display mode and the pause menu; prints the window state for each.
+## Aesthetics (Ace of Spades: Table Wood):  godot -- --woodtest=<folder>   (Play (DEBUG) start, never saves)
+## Steps through every wood with the menu's right arrow, shooting the table at each; checks Rotwood swaps the
+## table's model and that leaving it swaps it back.
+func _run_wood_test(dir: String) -> void:
+	GameState._nosave_arg = true
+	DirAccess.make_dir_recursive_absolute(dir)
+	_start_game(true)
+	GameState.saving_enabled = false
+	GameState.add_currency("cash", 1000)
+	for c in ["major_00", "6_hearts", "6_spades", "6_clubs", "k_diamonds"]:
+		GameState.add_card(c)
+	await get_tree().create_timer(1.5).timeout
+	var at := func(g: String) -> Station: return world.stations.filter(func(s): return s.game_id == g)[0]
+	world.go_to(world.stations.find(at.call("coin_flip")))
+	await get_tree().create_timer(1.2).timeout
+	GameState.add_card("a_spades")
+	await get_tree().process_frame
+	print("WOOD 1 Ace of Spades: card shown %s, woods unlocked %d, now %s" % [hand_card.visible, TableWood.unlocked(), TableWood.NAMES[TableWood.current()]])
+	for i in 3:
+		GameState.add_card("a_spades")
+	await get_tree().process_frame
+	print("WOOD 4 Aces of Spades: woods unlocked %d" % TableWood.unlocked())
+	open_aesthetics()
+	await get_tree().create_timer(0.3).timeout
+	var p: Dictionary = aesthetics._panels.filter(func(q): return q.entry.card == "a_spades")[0]
+	print("WOOD menu: '%s'" % p.value.text)
+	await _shot(dir, "w0_menu")
+	for i in TableWood.IDS.size():
+		if i > 0:
+			p.right.pressed.emit()
+		await get_tree().process_frame
+		var id: String = TableWood.IDS[i]
+		var shown := aesthetics.visible
+		aesthetics.visible = false
+		await get_tree().create_timer(0.3).timeout
+		print("WOOD %s: '%s', model %s, segments %d" % [id, p.value.text, world._table_model.get_file(), world._table.get_child_count()])
+		await _shot(dir, "w%d_%s_table" % [i + 1, id])
+		aesthetics.visible = shown
+	p.right.pressed.emit()
+	print("WOOD past the end: '%s'" % p.value.text)
+	p.left.pressed.emit()
+	await get_tree().process_frame
+	print("WOOD back to %s: model %s" % [p.value.text, world._table_model.get_file()])
+	p.right.pressed.emit()
+	aesthetics.closed.emit()
+	await get_tree().create_timer(0.3).timeout
+	# Rotwood up close: a game's close-up, and the view along the table
+	var cf: Station = at.call("coin_flip")
+	cf.enter_focus()
+	await get_tree().create_timer(1.3).timeout
+	await _shot(dir, "w6_rot_coin_flip")
+	_set_mode(Mode.TABLE)
+	await get_tree().create_timer(1.0).timeout
+	world.go_to(world.stations.find(at.call("dice")))
+	await get_tree().create_timer(1.4).timeout
+	await _shot(dir, "w7_rot_dice")
+	get_tree().quit()
+
+
 ## Aesthetics (Ace of Hearts: Felt Color):  godot -- --felttest=<folder>   (Play (DEBUG) start, never saves)
 func _run_felt_test(dir: String) -> void:
 	GameState._nosave_arg = true

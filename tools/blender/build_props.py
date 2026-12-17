@@ -138,6 +138,67 @@ def build_table():
     return [ob]
 
 
+def build_table_rot():
+    """Rotwood (Ace of Spades, 4 copies): the same table, its planks rotted. Each plank is built from 10 cm cells so
+    chunks can be gone: bites out of the planks' edges, the odd hole right through between the stations, soft
+    patches sunk a little, and a ragged apron. The middle of the segment (where a station's felt sits) keeps its
+    top whole, so nothing sits over a hole. Same materials as the table (Wood / WoodDark), so the Table Wood
+    setting colours it too; it carries the rot texture itself."""
+    import random
+    rng = random.Random(21)
+    wood = material("Wood", image="wood_rot.png", rough=0.95)
+    dark = material("WoodDark", color=(0.12, 0.1, 0.07), rough=0.95)
+    bm = bmesh.new()
+    planks, cell = 5, 0.1
+    pd = TABLE_DEPTH / planks
+    cells = round(TABLE_LEN / cell)
+    for i in range(planks):
+        y0 = -TABLE_DEPTH / 2 + pd * (i + 0.5)
+        outer = i in (0, planks - 1)
+        edge_sign = -1 if i == 0 else 1          # the table's own edge side of an outer plank
+        for c in range(cells):
+            x = -TABLE_LEN / 2 + cell * (c + 0.5)
+            centre = abs(x) < 0.62               # under a station: keep it whole
+            between = abs(x) > 0.9
+            r = rng.random()
+            if between and not outer and r < 0.12:
+                continue                         # a hole right through
+            width, shift, top = pd - 0.008, 0.0, TABLE_TOP - 0.03
+            if not centre:
+                if outer and r < 0.45:           # the table's edge, bitten away
+                    bite = rng.uniform(0.25, 0.6) * pd
+                    width -= bite
+                    shift = -edge_sign * bite / 2
+                elif r < 0.25:                   # a bite from one side of an inner plank
+                    bite = rng.uniform(0.15, 0.4) * pd
+                    width -= bite
+                    shift = rng.choice((-1, 1)) * bite / 2
+                if rng.random() < 0.2:           # a soft patch, sunk
+                    top -= rng.uniform(0.008, 0.02)
+            f = box(bm, x, y0 + shift, top, cell, width, 0.06, 0, uv_scale=0.9)
+            uv = bm.loops.layers.uv.verify()
+            for face in f:
+                for loop in face.loops:
+                    loop[uv].uv = (loop[uv].uv.x + i * 0.37, loop[uv].uv.y + i * 0.25)
+    # the apron, rotted ragged along its bottom, a piece missing here and there
+    for y in (-TABLE_DEPTH / 2 + 0.06, TABLE_DEPTH / 2 - 0.06):
+        for c in range(cells):
+            x = -TABLE_LEN / 2 + cell * (c + 0.5)
+            r = rng.random()
+            if r < 0.1:
+                continue
+            h = 0.16 if r > 0.5 else rng.uniform(0.07, 0.14)
+            box(bm, x, y, TABLE_TOP - 0.06 - h / 2, cell, 0.04, h, 1)
+    # legs: whole, but eaten thin partway down
+    for y in (-TABLE_DEPTH / 2 + 0.12, TABLE_DEPTH / 2 - 0.12):
+        lx, lh = -TABLE_LEN / 2 + 0.1, TABLE_TOP - 0.06
+        box(bm, lx, y, lh * 0.8, 0.09, 0.09, lh * 0.4, 1)
+        box(bm, lx + 0.012, y - 0.01, lh * 0.475, 0.06, 0.065, lh * 0.25, 1)
+        box(bm, lx, y, lh * 0.175, 0.09, 0.09, lh * 0.35, 1)
+    ob = new_obj("TableSegmentRot", bm, (wood, dark))
+    return [ob]
+
+
 def build_coin():
     face = material("CoinFace", image="coin_faces.png", rough=0.4, metal=0.6)
     rim = material("CoinRim", color=(0.65, 0.48, 0.15), rough=0.4, metal=0.7)
@@ -697,6 +758,7 @@ def main():
     os.makedirs(os.path.dirname(BLEND), exist_ok=True)
     builds = {
         "table_segment": build_table,
+        "table_segment_rot": build_table_rot,
         "coin": build_coin,
         "card": build_card,
         "lamp": build_lamp,

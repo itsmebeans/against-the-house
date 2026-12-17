@@ -26,7 +26,10 @@ const ACES := ["a_hearts", "a_spades", "a_diamonds", "a_clubs", "a_cups", "a_swo
 static func entries() -> Array:
 	return [{"card": "a_hearts", "label": "Felt Color", "names": Felt.NAMES, "unlocked": Felt.unlocked,
 			"current": Felt.current, "choose": Felt.choose,
-			"swatch": func(i: int) -> Texture2D: return load(Felt.texture_path(i))}]
+			"swatch": func(i: int) -> Texture2D: return load(Felt.texture_path(i))},
+		{"card": "a_spades", "label": "Table Wood", "names": TableWood.NAMES, "unlocked": TableWood.unlocked,
+			"current": TableWood.current, "choose": TableWood.choose,
+			"swatch": func(i: int) -> Texture2D: return load(TableWood.texture_path(i))}]
 
 
 static func entry_for(card: String) -> Dictionary:

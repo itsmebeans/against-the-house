@@ -27,6 +27,11 @@ static func pixelate_materials(root: Node) -> void:
 				# trays' felt (TrayFelt): the game-wide felt, so the Felt Color setting reaches it
 				(mi as MeshInstance3D).set_surface_override_material(i, Felt.material())
 				continue
+			if mat and mat.resource_name.get_slice(".", 0) in ["Wood", "WoodDark"]:
+				# the table's planks and trim: the game-wide Table Wood (Ace of Spades)
+				var tw := TableWood.plank_material() if mat.resource_name.get_slice(".", 0) == "Wood" else TableWood.trim_material()
+				(mi as MeshInstance3D).set_surface_override_material(i, tw)
+				continue
 			if mat:
 				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 				if mat.resource_name == "FaceShadow":

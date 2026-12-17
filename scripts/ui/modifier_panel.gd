@@ -55,6 +55,8 @@ static func format_value(v: float, fmt: String) -> String:
 			return "%s hands" % Data.format_amount(v)
 		"felt":
 			return Felt.NAMES[clampi(int(v) - 1, 0, Felt.NAMES.size() - 1)]
+		"wood":
+			return TableWood.NAMES[clampi(int(v) - 1, 0, TableWood.NAMES.size() - 1)]
 		"rerolls":
 			return "None" if v <= 0.0 else ("1 Re-Roll" if v == 1.0 else "%s Re-Rolls" % Data.format_amount(v))
 		"locks":

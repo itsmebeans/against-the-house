@@ -78,14 +78,31 @@ func _build_environment() -> void:
 	add_child(we)
 
 
+var _table: Node3D
+var _table_model := ""
+
+
+## The endless table, in the chosen Table Wood's model (Rotwood has its own).
 func _build_table() -> void:
-	var table := Node3D.new()
-	table.name = "Table"
-	add_child(table)
+	add_to_group(TableWood.GROUP)
+	_table = Node3D.new()
+	_table.name = "Table"
+	add_child(_table)
+	refresh_table_model()
+
+
+## TableWood.refresh(): swap every segment's model when the wood calls for another (Rotwood <-> the rest).
+func refresh_table_model() -> void:
+	var model := TableWood.model_path()
+	if model == _table_model:
+		return
+	_table_model = model
+	for c in _table.get_children():
+		c.free()
 	for i in range(-SEGMENTS_EACH_SIDE, SEGMENTS_EACH_SIDE * 2):
-		var seg := Props.spawn(Props.TABLE)
+		var seg := Props.spawn(model)
 		seg.position.x = i * spacing
-		table.add_child(seg)
+		_table.add_child(seg)
 
 
 func _ensure_lamp(x: float) -> void:

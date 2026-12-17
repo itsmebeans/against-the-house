@@ -388,10 +388,10 @@
    "suit": "spades",
    "rank": "A",
    "max_copies": 4,
-   "linked_game": "(aesthetic variant)",
-   "effect_summary": "",
+   "linked_game": "(aesthetics)",
+   "effect_summary": "Table Wood: unlocks Whitewood / Darkwood / Redwood / Rotwood for the table",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "2_diamonds": {
    "id": "2_diamonds",
@@ -2156,6 +2156,21 @@
    "name": "Felt Color",
    "format": "felt",
    "tooltip label": "Felt Color"
+  },
+  {
+   "card_id": "a_spades",
+   "game": "aesthetics",
+   "stat": "table_woods",
+   "L0": 1,
+   "L1": 2,
+   "L2": 3,
+   "L3": 4,
+   "L4": 5,
+   "active": true,
+   "notes": "Table woods unlocked for the whole table (Aesthetics menu: the Ace of Hearts in your left hand)",
+   "name": "Table Wood",
+   "format": "wood",
+   "tooltip label": "Table Wood"
   }
  ],
  "game_stats": [
@@ -2464,6 +2479,12 @@
    "stat": "felt_colors",
    "value": 1,
    "notes": "Aesthetics (game-wide, not a game): how many felt colours you can pick from in the Aesthetics menu, in order Green / Red / Blue / Dark Grey / Purple (Tarot). Ace of Hearts"
+  },
+  {
+   "game": "aesthetics",
+   "stat": "table_woods",
+   "value": 1,
+   "notes": "Aesthetics (game-wide, not a game): how many table woods you can pick from in the Aesthetics menu, in order Hardwood / Whitewood / Darkwood / Redwood / Rotwood. Ace of Spades"
   }
  ],
  "dialogue": [
