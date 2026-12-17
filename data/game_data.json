@@ -232,10 +232,10 @@
    "suit": "hearts",
    "rank": "A",
    "max_copies": 4,
-   "linked_game": "(aesthetic variant)",
-   "effect_summary": "",
+   "linked_game": "(aesthetics)",
+   "effect_summary": "Felt Color: unlocks Red / Blue / Dark Grey / Purple (Tarot) felt, game-wide",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "2_spades": {
    "id": "2_spades",
@@ -2141,6 +2141,21 @@
    "name": "Payout Multiplier",
    "format": "mult",
    "tooltip label": "Yacht: Payout"
+  },
+  {
+   "card_id": "a_hearts",
+   "game": "aesthetics",
+   "stat": "felt_colors",
+   "L0": 1,
+   "L1": 2,
+   "L2": 3,
+   "L3": 4,
+   "L4": 5,
+   "active": true,
+   "notes": "Felt colours unlocked for every felt in the game (Aesthetics menu: the Ace of Hearts in your left hand)",
+   "name": "Felt Color",
+   "format": "felt",
+   "tooltip label": "Felt Color"
   }
  ],
  "game_stats": [
@@ -2443,6 +2458,12 @@
    "stat": "payout_mult",
    "value": 1,
    "notes": "Every hand's Cardboard is multiplied by this (9 of Spades)"
+  },
+  {
+   "game": "aesthetics",
+   "stat": "felt_colors",
+   "value": 1,
+   "notes": "Aesthetics (game-wide, not a game): how many felt colours you can pick from in the Aesthetics menu, in order Green / Red / Blue / Dark Grey / Purple (Tarot). Ace of Hearts"
   }
  ],
  "dialogue": [

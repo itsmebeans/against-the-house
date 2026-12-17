@@ -47,10 +47,7 @@ func _ready() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(0.42, 0.32)
 	mat.mesh = plane
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.09, 0.22, 0.14)
-	m.roughness = 1.0
-	mat.material_override = m
+	mat.material_override = Felt.material(Vector3(1.3, 1, 1))   # the game-wide felt (Felt Color)
 	mat.position = Vector3(0, TABLE_Y + 0.001, 0.2)
 	add_child(mat)
 	# the whole mat is clickable too (to lean in)

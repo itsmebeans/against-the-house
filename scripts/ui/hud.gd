@@ -113,6 +113,9 @@ func _build_station_panel() -> void:
 	_station_rows.add_theme_constant_override("h_separation", 18)
 	v.add_child(_station_rows)
 	_station_hint = UiKit.label("", 13, UiKit.DIM)
+	# long close-up hints wrap, so the panel stays narrow (the Ace of Hearts in your hand sits beside it)
+	_station_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_station_hint.custom_minimum_size = Vector2(340, 0)
 	v.add_child(_station_hint)
 
 

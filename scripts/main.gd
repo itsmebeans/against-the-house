@@ -13,6 +13,8 @@ const FOOL_TEX := preload("res://art/textures/card_fool.png")
 
 var mode := Mode.TABLE
 var hud: Hud
+var hand_card: HandCard                 # the Ace of Hearts in your left hand (aesthetics)
+var aesthetics: AestheticsMenu          # the Aesthetics menu, when open
 var collection: CollectionScreen
 var collection_tray: CollectionTray3D   # the 3D tray the collection is drawn on (held in front of you)
 var _tip: PanelContainer                # the Collection's hover panel, on screen
@@ -71,6 +73,8 @@ func _ready() -> void:
 		_run_dice_test(_cmd_arg("dicetest"))
 	elif _cmd_arg("bonestest") != "":
 		_run_bones_test(_cmd_arg("bonestest"))
+	elif _cmd_arg("felttest") != "":
+		_run_felt_test(_cmd_arg("felttest"))
 	elif _cmd_arg("yachttest") != "":
 		_run_yacht_test(_cmd_arg("yachttest"))
 	elif _cmd_arg("uitest") != "":
@@ -141,6 +145,12 @@ func _build_ui() -> void:
 	hud.nav_requested.connect(nav)
 	hud.nav_state_func = nav_state
 	hud.jump_requested.connect(_jump_to)
+	# the Ace of Hearts in your left hand (once any aesthetic is owned): opens the Aesthetics menu
+	hand_card = HandCard.new()
+	hand_card.avoid = hud._station_panel
+	hud.add_child(hand_card)
+	hand_card.pressed.connect(open_aesthetics)
+	GameState.state_reset.connect(Felt.refresh)   # a loaded game brings its own felt colour
 
 	collection_tray = CollectionTray3D.new()
 	world.rig.add_child(collection_tray)
@@ -205,6 +215,7 @@ func _set_mode(m: Mode, instant := false) -> void:
 	hud.set_table_ui_visible(m == Mode.TABLE)
 	if m == Mode.FOCUS:
 		hud.set_focus_ui()
+	hand_card.set_lowered(m == Mode.FOCUS)
 	collection_tray.set_shown(m == Mode.COLLECTION, dur)
 	_fade_control(shop, m == Mode.SHOP, dur)
 	if m == Mode.TABLE:
@@ -257,6 +268,17 @@ func _show_title() -> void:
 		_title.set_menu_visible(false)
 		_open_options(func(): _title.set_menu_visible(true)))
 	_title.quit_pressed.connect(_quit)
+
+
+## The Aesthetics menu, over whatever is on screen (the mode doesn't change; the game runs on behind it).
+func open_aesthetics() -> void:
+	if is_instance_valid(aesthetics):
+		return
+	aesthetics = AestheticsMenu.new()
+	_ui_root.add_child(aesthetics)
+	aesthetics.closed.connect(func():
+		aesthetics.queue_free()
+		aesthetics = null)
 
 
 ## Opens the options panel; after_close runs when it's dismissed.
@@ -1857,6 +1879,99 @@ func _run_dice_test(dir: String) -> void:
 
 
 ## Title, options, every display mode and the pause menu; prints the window state for each.
+## Aesthetics (Ace of Hearts: Felt Color):  godot -- --felttest=<folder>   (Play (DEBUG) start, never saves)
+func _run_felt_test(dir: String) -> void:
+	GameState._nosave_arg = true
+	DirAccess.make_dir_recursive_absolute(dir)
+	_start_game(true)
+	GameState.saving_enabled = false
+	GameState.add_currency("cash", 1000)
+	for c in ["major_00", "6_hearts", "6_spades", "6_clubs", "6_cups", "6_diamonds", "k_diamonds", "major_21"]:
+		GameState.add_card(c)
+	await get_tree().create_timer(1.5).timeout
+	var at := func(g: String) -> Station: return world.stations.filter(func(s): return s.game_id == g)[0]
+	world.go_to(world.stations.find(at.call("dice")))
+	await get_tree().create_timer(1.2).timeout
+	print("FELT no Ace: card shown %s" % hand_card.visible)
+	await _shot(dir, "f0_no_ace")
+	GameState.add_card("a_hearts")
+	await get_tree().process_frame
+	print("FELT 1 Ace of Hearts: card shown %s, colours unlocked %d, now %s" % [hand_card.visible, Felt.unlocked(), Felt.NAMES[Felt.current()]])
+	await get_tree().create_timer(0.4).timeout
+	await _shot(dir, "f1_ace_in_hand")
+	# hover and click it, as the mouse would
+	var c := hand_card._card
+	var centre := c.get_global_transform() * (c.size * 0.5)
+	var mv := InputEventMouseMotion.new()
+	mv.position = centre
+	get_viewport().push_input(mv, true)
+	await get_tree().create_timer(0.3).timeout
+	print("FELT hover: border %s" % hand_card._border.visible)
+	await _shot(dir, "f2_hover")
+	for down in [true, false]:
+		var b := InputEventMouseButton.new()
+		b.position = centre
+		b.button_index = MOUSE_BUTTON_LEFT
+		b.pressed = down
+		get_viewport().push_input(b, true)
+		await get_tree().process_frame
+	await get_tree().create_timer(0.2).timeout
+	print("FELT clicked: menu open %s" % is_instance_valid(aesthetics))
+	var p: Dictionary = aesthetics._panels[0]
+	var arrows := func(q: Dictionary) -> String: return "%s%s" % ["<" if not q.left.disabled else "-", ">" if not q.right.disabled else "-"]
+	print("FELT menu: '%s' arrows %s" % [p.value.text, arrows.call(p)])
+	await _shot(dir, "f3_menu_green")
+	p.right.pressed.emit()
+	await get_tree().create_timer(0.2).timeout
+	print("FELT right arrow: '%s' arrows %s, flag %s" % [p.value.text, arrows.call(p), GameState.flags.get("felt_color")])
+	await _shot(dir, "f4_menu_red")
+	aesthetics.step(p.entry, 1)          # Blue isn't unlocked: refused
+	print("FELT right again (only 2 unlocked): '%s'" % p.value.text)
+	aesthetics.closed.emit()
+	await get_tree().create_timer(0.3).timeout
+	await _shot(dir, "f5_table_red")
+	# all four Aces: step through every colour, a shot of each game's felt
+	for i in 3:
+		GameState.add_card("a_hearts")
+	open_aesthetics()
+	await get_tree().process_frame
+	p = aesthetics._panels[0]
+	var names := []
+	for i in 4:
+		aesthetics.step(p.entry, 1)
+		names.append(p.value.text + " " + arrows.call(p))
+	print("FELT 4 Aces: " + ", ".join(names))
+	await _shot(dir, "f6_menu_purple")
+	aesthetics.step(p.entry, 1)
+	print("FELT past the end: '%s'" % p.value.text)
+	aesthetics.closed.emit()
+	for g in ["dice", "twenty_one", "coin_flip"]:
+		var st: Station = at.call(g)
+		world.go_to(world.stations.find(st))
+		await get_tree().create_timer(1.2).timeout
+		for col in [4, 2, 3]:
+			Felt.choose(col)
+			await get_tree().process_frame
+			if g != "dice" or col == 4:
+				await _shot(dir, "g_%s_%s" % [g, Felt.COLORS[col]])
+		Felt.choose(4)
+		st.enter_focus()
+		await get_tree().create_timer(1.3).timeout
+		print("FELT %s close-up: card lowered %s, y %.0f" % [g, hand_card._lowered, hand_card._card.position.y])
+		await _shot(dir, "h_%s_focus" % g)
+		if g == "dice":
+			var ds := st as DiceStation
+			ds.switch_variant(1)
+			await get_tree().create_timer(1.4).timeout
+			await _shot(dir, "h_yacht_focus")
+		st.leave_focus()
+		await get_tree().create_timer(0.8).timeout
+	_set_mode(Mode.COLLECTION)
+	await get_tree().create_timer(1.0).timeout
+	await _shot(dir, "h_collection")
+	get_tree().quit()
+
+
 ## Yacht:  godot -- --yachttest=<folder> [--rounds=N]   (Play (DEBUG) start, never saves)
 func _run_yacht_test(dir: String) -> void:
 	GameState._nosave_arg = true

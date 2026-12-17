@@ -23,6 +23,10 @@ static func pixelate_materials(root: Node) -> void:
 			continue
 		for i in mesh.get_surface_count():
 			var mat := mesh.surface_get_material(i) as BaseMaterial3D
+			if mat and "Felt" in mat.resource_name:   # TrayFelt, TrayFelt.001 ...
+				# trays' felt (TrayFelt): the game-wide felt, so the Felt Color setting reaches it
+				(mi as MeshInstance3D).set_surface_override_material(i, Felt.material())
+				continue
 			if mat:
 				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 				if mat.resource_name == "FaceShadow":

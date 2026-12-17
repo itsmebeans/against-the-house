@@ -122,12 +122,7 @@ func _build_table() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = FELT_SIZE
 	felt.mesh = plane
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = load("res://art/textures/felt.png")
-	m.uv1_scale = Vector3(3, 2, 1)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	m.roughness = 1.0
-	felt.material_override = m
+	felt.material_override = Felt.material(Vector3(3, 2, 1))   # the game-wide felt (Felt Color)
 	felt.position = FELT_POS + Vector3(0, 0.001, 0)
 	add_child(felt)
 	# printed on the felt, like a real table

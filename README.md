@@ -129,6 +129,19 @@ Hovering a card shows a framed felt panel, the same look as the trays. It's `art
 - Built in `CollectionScreen._tooltip_panel()`; `main.gd` shows it beside the mouse when it's over a card on the tray.
 - Re-render only the tooltip art: `blender --background --factory-startup --python tools/blender/render_ui.py -- tooltip`. It also takes `tray` and `scroll`.
 
+### Aesthetics (Aces)
+
+- Aces are aesthetic upgrades. Once you own any Ace, the Ace of Hearts is always in your left hand: bottom-left, tilted, mostly below the edge of the screen, just right of the game's info panel when that's showing (`HandCard`, in the HUD). In a game's close-up it sits lower. Hover: a yellow border and it rises a little. Click: the Aesthetics menu.
+- **The Aesthetics menu** (`AestheticsMenu`) opens over whatever is on screen; the game keeps running behind it. There's one panel per Ace: the card, its name in white, its setting in gold ("Felt Color: Green"), and the options as swatches, with a padlock on locked ones.
+  - The arrows either side step through the unlocked options and don't wrap round: one shows only when there's an unlocked option that way.
+  - Changes apply game-wide at once. Close it with Esc, Close, or a click outside.
+  - Add an Ace in `AestheticsMenu.entries()`.
+- **Ace of Hearts: Felt Color** (`aesthetics` / `felt_colors`, Card Modifiers `a_hearts`): Green, then Red, Blue, Dark Grey, Purple (Tarot, faint gold stars) with 1 to 4 copies. The choice is the `felt_color` flag (saved).
+  - Every felt uses a material from `Felt.material()`: the dice, Bones, Yacht and Collection trays (`Props.spawn` swaps any material named `*Felt*`), 21's table and the Coin Flip mat. `Felt.refresh()` repaints them all.
+  - The colours are made in Blender from the green felt: `blender --background --factory-startup --python tools/blender/build_felts.py` → `art/textures/felt_<id>.png` (plus `felt_swatches.png` to compare them). Tooltip panels keep their green felt (UI art).
+- The game's info panel wraps long close-up hints so it stays narrow beside the card.
+- Spreadsheet: `python tools/sheet_update_aesthetics.py`. Test: `godot --path . -- --felttest=<folder>`: no card without an Ace; then the card, hover and click (real mouse events), the menu, the arrows at both ends, and each game's felt in each colour.
+
 ### Automation cost (all games)
 
 - Every automated play (roll / deal / spin / flip) costs 1 Glass on top of the game's own cost: Config `automation_cost` of `automation_currency` (`GameState.automation_cost()`). Short of it, automation waits; playing by hand is unaffected.
