@@ -71,6 +71,8 @@ func _ready() -> void:
 		_run_dice_test(_cmd_arg("dicetest"))
 	elif _cmd_arg("bonestest") != "":
 		_run_bones_test(_cmd_arg("bonestest"))
+	elif _cmd_arg("yachttest") != "":
+		_run_yacht_test(_cmd_arg("yachttest"))
 	elif _cmd_arg("uitest") != "":
 		_run_ui_test(_cmd_arg("uitest"))
 	elif "--debug" in OS.get_cmdline_user_args():
@@ -1832,6 +1834,155 @@ func _run_dice_test(dir: String) -> void:
 
 
 ## Title, options, every display mode and the pause menu; prints the window state for each.
+## Yacht:  godot -- --yachttest=<folder> [--rounds=N]   (Play (DEBUG) start, never saves)
+func _run_yacht_test(dir: String) -> void:
+	GameState._nosave_arg = true
+	DirAccess.make_dir_recursive_absolute(dir)
+	_start_game(true)
+	GameState.saving_enabled = false
+	GameState.add_currency("cash", 1000)
+	for c in ["6_hearts", "6_hearts", "6_spades", "6_spades", "6_diamonds", "6_clubs", "6_cups"]:
+		GameState.add_card(c)
+	GameState.add_card("k_diamonds")     # Yacht
+	await get_tree().create_timer(1.2).timeout
+	var idx := world.stations.find(world.stations.filter(func(s): return s.game_id == "dice")[0])
+	world.go_to(idx)
+	await get_tree().create_timer(1.2).timeout
+	var st: DiceStation = world.current_station()
+	print("YACHT variants ", st.variants())
+	# the scoring rules, by hand
+	var cases := {[1, 2, 3, 5, 6]: [], [2, 2, 3, 5, 6]: ["pair"], [2, 2, 5, 5, 6]: ["pair", "two_pair"],
+			[4, 4, 4, 1, 2]: ["pair", "three"], [3, 3, 3, 6, 6]: ["pair", "two_pair", "three", "full_house"],
+			[1, 2, 3, 4, 4]: ["pair", "small_straight"], [6, 2, 4, 5, 3]: ["small_straight", "large_straight"],
+			[5, 5, 5, 5, 1]: ["pair", "three", "four"], [6, 6, 6, 6, 6]: ["pair", "three", "four", "yacht"]}
+	var rule_bad := 0
+	for v in cases:
+		if YachtGame.hands_for(v) != cases[v]:
+			rule_bad += 1
+			print("YACHT RULE MISMATCH %s -> %s (want %s)" % [v, YachtGame.hands_for(v), cases[v]])
+	print("YACHT rules: %d cases, %d mismatches" % [cases.size(), rule_bad])
+	st.on_action()
+	await get_tree().create_timer(1.0).timeout
+	st.switch_variant(1)
+	await get_tree().create_timer(0.25).timeout
+	await _shot(dir, "y0_switching")
+	await get_tree().create_timer(1.0).timeout
+	var y := st.yacht
+	print("YACHT now %s, row %s, chosen %s, buy-in %s, show_panel %s" % [st.variant, y.owned_kinds(), y.chosen_kinds(), y.buy_in(), st.show_panel()])
+	await _shot(dir, "y1_yacht_start")
+	# click a 6th die in the row (through the real pick): it replaces the one chosen first
+	var hit := world.pick(_to_viewport(_to_screen(y.to_global(y._row[5].die.position))))
+	st.on_clicked(hit.collider)
+	print("YACHT clicked die 6 -> chosen %s" % [y.chosen])
+	st.on_clicked(hit.collider)          # and again: back to 4 chosen, Roll refused
+	print("YACHT clicked it again -> %d chosen, can roll %s" % [y.chosen.size(), y.can_roll()])
+	await _shot(dir, "y2_four_chosen")
+	y.choose(0)
+	# a plain round: no Re-Rolls, no locks
+	var c0: float = GameState.currencies.cash
+	var cb0 := GameState.get_currency("cardboard")
+	y.roll()
+	await get_tree().create_timer(0.35).timeout
+	await _shot(dir, "y3_rolling")
+	await _yacht_wait(y)
+	print("YACHT rolled %s -> lit %s, cash %+.0f, in round %s" % [y.last_values, y.claimable, GameState.currencies.cash - c0, y.in_round])
+	await _shot(dir, "y4_result")
+	if not y.claimable.is_empty():
+		var best: String = y.claimable[-1]
+		y.toggle_lock(0)                 # no 9 of Swords: nothing happens
+		print("YACHT lock with none: locked %s" % [y.locked])
+		y._hand_buttons[best].pressed.emit()
+		print("YACHT took %s: cardboard %+.0f (want %+.0f), in round %s, dice back %s" % [best,
+				GameState.get_currency("cardboard") - cb0, GameState.stat("yacht", "hand_" + best), y.in_round, y._dice.is_empty()])
+		await get_tree().create_timer(0.3).timeout
+		await _shot(dir, "y5_scored")
+	# 9 of Hearts and 9 of Swords, two copies each
+	for c in ["9_hearts", "9_hearts", "9_swords", "9_swords"]:
+		GameState.add_card(c)
+	await get_tree().create_timer(0.3).timeout
+	print("YACHT with the 9s: rerolls %d, locks %d" % [y.max_rerolls(), y.max_locks()])
+	await _shot(dir, "y6_nines")
+	y.roll()
+	await _yacht_wait(y)
+	# lock two dice by clicking them in the tray; a third is refused
+	for i in 3:
+		var h := world.pick(_to_viewport(_to_screen(y.to_global(y._dice[i].position))))
+		if h.get("collider"):
+			st.on_clicked(h.collider)
+	var kept := {}
+	for i in y.locked:
+		kept[i] = [y._dice[i].position, y.last_values[i]]
+	print("YACHT rolled %s, clicked 3 tray dice -> locked %s, rerolls left %d" % [y.last_values, y.locked, y.rerolls_left])
+	await get_tree().create_timer(0.3).timeout
+	await _shot(dir, "y7_locked")
+	y._reroll_button.pressed.emit()
+	await get_tree().create_timer(0.35).timeout
+	await _shot(dir, "y8_rerolling")
+	await _yacht_wait(y)
+	var still := true
+	for i in kept:
+		if y._dice[i].position.distance_to(kept[i][0]) > 0.0005 or y.last_values[i] != kept[i][1]:
+			still = false
+	print("YACHT re-rolled -> %s, locked dice stayed put %s, rerolls left %d, lit %s" % [y.last_values, still, y.rerolls_left, y.claimable])
+	await _shot(dir, "y9_rerolled")
+	y.toggle_lock(y.locked[0])           # unlock one
+	print("YACHT unlocked one -> locked %s" % [y.locked])
+	y.reroll()
+	await _yacht_wait(y)
+	print("YACHT second re-roll -> %s, rerolls left %d, lit %s, can reroll %s" % [y.last_values, y.rerolls_left, y.claimable, y.can_reroll()])
+	await _shot(dir, "ya_last_reroll")
+	if not y.claimable.is_empty():
+		y.claim(y.claimable[-1])
+	# bulk: lock the most common value, re-roll the rest, take the best hand
+	var n := int(_cmd_arg("rounds")) if _cmd_arg("rounds") != "" else 30
+	var bad := 0
+	var tally := {}
+	for r in n:
+		var cash0: float = GameState.currencies.cash
+		var card0 := GameState.get_currency("cardboard")
+		var cost := 0.0
+		for c in y.buy_in():
+			if c[0] == "cash":
+				cost += float(c[1])
+		y.roll()
+		await _yacht_wait(y)
+		while y.can_reroll() and not ("full_house" in y.claimable or "four" in y.claimable or "large_straight" in y.claimable):
+			var counts := {}
+			for v in y.last_values:
+				counts[v] = int(counts.get(v, 0)) + 1
+			var top := 0
+			for v in counts:
+				if counts[v] > int(counts.get(top, 0)):
+					top = v
+			for i in y.locked.duplicate():
+				y.toggle_lock(i)
+			for i in y.last_values.size():
+				if y.last_values[i] == top and counts[top] >= 2:
+					y.toggle_lock(i)
+			y.reroll()
+			await _yacht_wait(y)
+		var got := "none"
+		if not y.claimable.is_empty():
+			got = y.claimable[-1]
+			y.claim(got)
+		tally[got] = int(tally.get(got, 0)) + 1
+		var want_card := 0.0 if got == "none" else GameState.stat("yacht", "hand_" + got)
+		if absf(GameState.currencies.cash - cash0 + cost) > 0.001 or absf(GameState.get_currency("cardboard") - card0 - want_card) > 0.001 \
+				or y.in_round or YachtGame.hands_for(y.last_values) != ([] if got == "none" else YachtGame.hands_for(y.last_values)):
+			bad += 1
+			print("YACHT MISMATCH round %d: %s got %s" % [r, y.last_values, got])
+	print("YACHT BULK %d rounds (2 Re-Rolls, 2 Locks): best hands %s, mismatches %d" % [n, tally, bad])
+	await _shot(dir, "yz_after_bulk")
+	get_tree().quit()
+
+
+func _yacht_wait(y: YachtGame) -> void:
+	var t := 0
+	while (y.rolling or t < 3) and t < 900:
+		await get_tree().process_frame
+		t += 1
+
+
 ## Bones and Game Variants:  godot -- --bonestest=<folder>   (Play (DEBUG) start, never saves)
 func _run_bones_test(dir: String) -> void:
 	GameState._nosave_arg = true

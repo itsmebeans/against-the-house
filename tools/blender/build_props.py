@@ -356,6 +356,14 @@ def build_bones_tray():
     return build_tray(BONES_W, BONES_D, "BonesTray")
 
 
+# Yacht's tray, a little bigger than Bones' (inner size) - keep in step with scripts/world/yacht_game.gd
+YACHT_W, YACHT_D = 0.54, 0.34
+
+
+def build_yacht_tray():
+    return build_tray(YACHT_W, YACHT_D, "YachtTray")
+
+
 # The Card Collection's tray, held in front of you when you look down. Inner size matches the
 # collection's rendered area (1221 x 510 px) - keep in step with scripts/world/collection_tray.gd.
 COLL_W = 0.80
@@ -697,6 +705,7 @@ def main():
         "d20": build_d20,
         "dice_tray": build_tray,
         "bones_tray": build_bones_tray,
+        "yacht_tray": build_yacht_tray,
         "bones_counter": build_bones_counter,
         "collection_tray": build_collection_tray,
         "the_wheel": build_wheel,

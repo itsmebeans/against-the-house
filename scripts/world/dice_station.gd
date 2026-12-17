@@ -48,6 +48,7 @@ var _nudges := 0
 var variant := "dice"          # "dice" or a variant id ("bones")
 var _base: Node3D              # the Dice game's tray, colliders and dice (flies off when switching)
 var bones: BonesGame
+var yacht: YachtGame
 var _switching := false
 ## Physics bodies (dice) don't follow their parent when it moves, so while a variant flies on or off
 ## (or is parked) every frozen die is re-set to its own local place each frame: body -> local transform.
@@ -79,16 +80,23 @@ func _ready() -> void:
 				_layout_dirty = true
 		info_changed.emit())
 	_ensure_bones()
+	_ensure_yacht()
 	GameState.game_unlocked.connect(func(g):
 		if g == "bones":
 			_ensure_bones()
 			_park(bones, variant != "bones")
+			_build_ui()
+		elif g == "yacht":
+			_ensure_yacht()
+			_park(yacht, variant != "yacht")
 			_build_ui())
 	var v := str(GameState.flags.get("dice_variant", "dice"))
 	variant = v if v in variants() else "dice"
 	_park(_base, variant != "dice")
 	if bones:
 		_park(bones, variant != "bones")
+	if yacht:
+		_park(yacht, variant != "yacht")
 
 
 # ------------------------------------------------------------------ Game Variants
@@ -107,17 +115,32 @@ func _ensure_bones() -> void:
 	bones.popup.connect(func(text, col, at): float_text(text, col, at, 0.45))
 
 
+func _ensure_yacht() -> void:
+	if yacht or "yacht" not in GameState.unlocked_games:
+		return
+	yacht = YachtGame.new()
+	yacht.name = "Yacht"
+	add_child(yacht)
+	yacht.changed.connect(func(): info_changed.emit())
+	yacht.popup.connect(func(text, col, at): float_text(text, col, at, 0.45))
+
+
 ## The base game first, then its unlocked variants in the Games tab's order.
 func variants() -> Array:
 	var out := ["dice"]
 	for g in Data.games_in_order():
-		if str(Data.games[g].get("variant_of", "")) == GAME and g in GameState.unlocked_games and g == "bones":
+		if str(Data.games[g].get("variant_of", "")) == GAME and g in GameState.unlocked_games and g in ["bones", "yacht"]:
 			out.append(g)
 	return out
 
 
 func _root_of(v: String) -> Node3D:
-	return bones if v == "bones" else _base
+	return bones if v == "bones" else (yacht if v == "yacht" else _base)
+
+
+## A variant mid-roll can't be left.
+func _variant_rolling() -> bool:
+	return (bones and bones.rolling) or (yacht and yacht.rolling)
 
 
 ## Puts a variant's things in place (shown) or out of the way (hidden, far below the table so its
@@ -138,7 +161,7 @@ func _park(n: Node3D, away: bool) -> void:
 ## dir +1 = the right arrow (next), -1 = left (previous).
 func switch_variant(dir: int) -> void:
 	var list := variants()
-	if list.size() < 2 or _switching or phase == Phase.ROLLING or phase == Phase.RESETTING or (bones and bones.rolling):
+	if list.size() < 2 or _switching or phase == Phase.ROLLING or phase == Phase.RESETTING or _variant_rolling():
 		return
 	var next: String = list[(list.find(variant) + dir + list.size()) % list.size()]
 	var old_root := _root_of(variant)
@@ -147,8 +170,10 @@ func switch_variant(dir: int) -> void:
 	if variant == "dice":
 		if phase == Phase.RESULT:
 			_reset(false)   # leave the tray laid out again
-	elif bones:
+	elif variant == "bones" and bones:
 		bones.tidy()
+	elif variant == "yacht" and yacht:
+		yacht.tidy()
 	variant = next
 	GameState.flags["dice_variant"] = next
 	# the old one flies off opposite the arrow; the new one flies in from the arrow's side
@@ -190,7 +215,7 @@ func _process(_delta: float) -> void:
 
 
 func show_panel() -> bool:
-	return variant != "bones"   # Bones: the counter, tray and dice say it all
+	return variant == "dice"   # Bones: the counter, tray and dice say it all; Yacht has its own panel
 
 
 func display_name() -> String:
@@ -227,7 +252,9 @@ func _build_ui() -> void:
 			names.add_child(UiKit.label(Data.game_name(g).to_upper(), 22 if g == variant else 16,
 					UiKit.GOLD if g == variant else UiKit.DIM))
 		_ui.add_child(names)
-	if variant != "bones":
+	if variant == "yacht" and yacht:
+		_ui.add_child(yacht.make_ui())
+	elif variant != "bones":
 		_ui.add_child(_dice_panel())
 
 
@@ -317,6 +344,12 @@ func _add_box(body: StaticBody3D, size: Vector3, pos: Vector3) -> CollisionShape
 
 # ------------------------------------------------------------------ interaction
 func on_clicked(collider: Node) -> void:
+	if variant == "yacht" and yacht:
+		if focused:
+			yacht.clicked(collider)
+		else:
+			enter_focus()
+		return
 	if variant == "bones" and bones:
 		if focused:
 			bones.clicked(collider)
@@ -335,6 +368,12 @@ func on_clicked(collider: Node) -> void:
 
 
 func on_action() -> void:
+	if variant == "yacht" and yacht:
+		if focused:
+			yacht.roll()
+		else:
+			enter_focus()
+		return
 	if variant == "bones" and bones:
 		if not focused:
 			enter_focus()   # in the close-up, only clicking the tray rolls
@@ -353,10 +392,12 @@ func focus_input(ev: InputEvent) -> bool:
 
 
 func can_leave_focus() -> bool:
-	return not _switching and phase != Phase.ROLLING and phase != Phase.RESETTING and not (bones and bones.rolling)
+	return not _switching and phase != Phase.ROLLING and phase != Phase.RESETTING and not _variant_rolling()
 
 
 func focus_view() -> Dictionary:
+	if variant == "yacht" and yacht:
+		return yacht.focus_view()
 	if variant == "bones" and bones:
 		return bones.focus_view()
 	# Straight down over the tray. Screen right = +X, so dice thrown from +X come in from the right.
@@ -367,6 +408,8 @@ func focus_view() -> Dictionary:
 func focus_hint() -> String:
 	if variant == "bones":
 		return ""   # Bones has no panel
+	if variant == "yacht":
+		return "Click dice to choose 5  -  Roll (Space)  -  click a lit hand to score  -  A / D: switch game  -  S: step back"
 	if variants().size() > 1:
 		return "Click dice to choose them  -  Roll / Reset (Space)  -  A / D: switch game  -  S: step back"
 	return "Click dice to choose them  -  Roll / Reset (Space)  -  S: step back"
@@ -375,6 +418,8 @@ func focus_hint() -> String:
 func action_hint() -> String:
 	if variant == "bones":
 		return "Click the table, W or Space to play Bones"
+	if variant == "yacht":
+		return "Click the table, W or Space to play Yacht"
 	return "Click the tray, W or Space to lean in"
 
 
@@ -696,6 +741,8 @@ func _tray_top(h: float) -> Vector3:
 func get_info() -> Array:
 	if variant == "bones" and bones:
 		return bones.get_info()
+	if variant == "yacht" and yacht:
+		return yacht.get_info()
 	var sel := selection_counts()
 	var owned := 0
 	for k in DiceMenu.KINDS:

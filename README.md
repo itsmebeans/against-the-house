@@ -300,7 +300,7 @@ Score labels, hand totals, cost tags and pops made in a close-up only show while
 - A variant (Games tab: `variant_of` = the base game, e.g. Bones → `dice`) has no station of its own; it lives inside its base game's station.
 - Switch only in the close-up: the `<` / `>` buttons (or A / D, arrow keys). The current game's things fly off opposite the arrow and the next one's fly in from that side. The game names at the top show which one is active.
 - The table shows the last one used (the `dice_variant` flag, saved).
-- Switching away resets the game you leave: Dice lays its tray out again; Bones pays out an open bank, clears the tray and sets the counter to 0 with no animation (`BonesGame.tidy()`, `TallyCounter.snap_to_zero()`).
+- Switching away resets the game you leave: Dice lays its tray out again; Bones pays out an open bank, clears the tray and sets the counter to 0 with no animation (`BonesGame.tidy()`, `TallyCounter.snap_to_zero()`); Yacht takes the best lit hand and clears its tray (`YachtGame.tidy()`).
 - Automation rule for variants (none have automation yet, only Coin Flip does): an automated variant keeps playing in the background after you switch away, the way Coin Flip's automation does. It runs on any screen except the title, its results count, and nothing animates while it isn't being watched.
 - `DiceStation.variants()` lists the base game and its unlocked variants. A variant is a Node3D (e.g. `BonesGame`) that the station hosts; the one not in use is parked below the table, out of view and unclickable.
 
@@ -323,3 +323,19 @@ Score labels, hand totals, cost tags and pops made in a close-up only show while
 - An open bank is paid out if the table is rebuilt (e.g. a new game unlocks).
 - Art: `python tools/make_textures.py counter` (pewter, digit strip, mahogany tray wood), then `blender ... build_props.py -- bones_counter`. The 5 digit wheels are built in Godot (`tally_counter.gd`) so they can spin. Keep the sizes in step between the two.
 - Test: `godot --path . -- --bonestest=<folder>` (Play (DEBUG) start, never saves). It checks the bank and cash after every roll and prints the mismatches.
+
+### Yacht (Dice variant)
+
+- Unlocked by the King of Diamonds (`unlocked_by` = `k_diamonds`). `scripts/world/yacht_game.gd`, hosted by `DiceStation` like Bones.
+- From the top of the view down: the tray (`yacht_tray.glb`, a little bigger than Bones': `YACHT_W` / `YACHT_D` in `build_props.py`, `TRAY_W` / `TRAY_D` in the script), then every d6 you own (copies too) in rows of up to 10, suit order, each row centred.
+- Click dice in the rows to choose exactly 5: chosen dice sit on gold plates. The first 5 start chosen; choosing a 6th replaces the one chosen longest ago, and clicking a chosen die puts it back.
+- **Roll** (bottom middle, or Space) shows and pays the buy-in, the Dice game's ante for those 5 dice (same as Bones), and tosses them. With fewer than 5 chosen it's greyed out.
+- **The scoring hands** (the panel on the right, a placeholder): Pair 1, Two Pair 2, Three of a Kind 3, Small Straight 5, Full House 8, Large Straight 12, Four of a Kind 15, Yacht 50 Cardboard (Game Stats `hand_*`).
+  - A hand counts when the dice contain it: a Full House also lights Pair, Two Pair and Three of a Kind.
+  - After a roll the hands you made light up gold. Click one to take its Cardboard; that ends the round and the dice come back to your rows.
+  - Nothing lit and no Re-Rolls left: "No score", and the round is over.
+- **Re-Roll** (9 of Hearts, `rerolls` 0 / 1 / 2 / 3 / 4, Locked Modifier `reroll`): the button next to Roll, a locked "?" until unlocked. Free, and it re-tosses every die that isn't locked. It shows how many are left (`x2`).
+- **Lock dice** (9 of Swords, `locks` 0 / 1 / 2 / 3 / 4, Locked Modifier `lock`): after a roll, click a die in the tray to lock it (a gold disc under it, a padlock over it), and click again to unlock. Locked dice stay put on a Re-Roll; settled dice are frozen, so the new ones bounce off them. A box left of Roll shows your locks: gold padlocks are spare, dim ones are in use.
+- If the table is rebuilt mid-round, the best lit hand is taken.
+- Spreadsheet: `python tools/sheet_update_yacht.py`, then `python tools/export_data.py`.
+- Test: `godot --path . -- --yachttest=<folder> [--rounds=N]`. It checks the scoring rules by hand, clicks dice in the rows and in the tray through the real picking, and checks that locked dice stay put through a Re-Roll. Then it plays N rounds with 2 Re-Rolls and 2 Locks, checking cash and Cardboard each round.

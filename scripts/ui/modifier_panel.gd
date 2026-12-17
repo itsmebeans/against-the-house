@@ -49,6 +49,10 @@ static func format_value(v: float, fmt: String) -> String:
 			return "x%s" % Data.format_amount(v)
 		"hands":
 			return "%s hands" % Data.format_amount(v)
+		"rerolls":
+			return "None" if v <= 0.0 else ("1 Re-Roll" if v == 1.0 else "%s Re-Rolls" % Data.format_amount(v))
+		"locks":
+			return "None" if v <= 0.0 else ("1 Lock" if v == 1.0 else "%s Locks" % Data.format_amount(v))
 		"odds":
 			return TwentyOneStation.odds_text(v)
 		"cash":

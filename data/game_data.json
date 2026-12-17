@@ -170,10 +170,10 @@
    "suit": "hearts",
    "rank": "9",
    "max_copies": 4,
-   "linked_game": "TBD",
-   "effect_summary": "",
+   "linked_game": "yacht",
+   "effect_summary": "Yacht: free Re-Rolls (1 / 2 / 3 / 4)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "10_hearts": {
    "id": "10_hearts",
@@ -531,9 +531,9 @@
    "rank": "K",
    "max_copies": 4,
    "linked_game": "(game variant)",
-   "effect_summary": "",
+   "effect_summary": "Unlocks Yacht (a Dice variant). More copies do nothing yet",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "a_diamonds": {
    "id": "a_diamonds",
@@ -950,10 +950,10 @@
    "suit": "swords",
    "rank": "9",
    "max_copies": 4,
-   "linked_game": "TBD",
-   "effect_summary": "",
+   "linked_game": "yacht",
+   "effect_summary": "Yacht: lock dice for Re-Rolls (1 / 2 / 3 / 4)",
    "unlocks": "",
-   "status": "Planned"
+   "status": "Built"
   },
   "10_swords": {
    "id": "10_swords",
@@ -1622,12 +1622,12 @@
   },
   "yacht": {
    "id": "yacht",
-   "name": "Yacht Dice",
+   "name": "Yacht",
    "order": 4,
-   "unlocked_by": "TBD",
-   "status": "Planned",
+   "unlocked_by": "k_diamonds",
+   "status": "Built",
    "variant_of": "dice",
-   "notes": ""
+   "notes": "Dice variant (switch with the arrows in the Dice close-up). Choose exactly 5 dice and roll (buy-in = the Dice ante for them). Click one of the lit scoring hands for its Cardboard. Re-Rolls (9 of Hearts) are free; Locks (9 of Swords) keep dice in place."
   },
   "d20": {
    "id": "d20",
@@ -2094,6 +2094,36 @@
    "name": "Blackjack Pays",
    "format": "odds",
    "tooltip label": "21: Blackjack Pays"
+  },
+  {
+   "card_id": "9_hearts",
+   "game": "yacht",
+   "stat": "rerolls",
+   "L0": 0,
+   "L1": 1,
+   "L2": 2,
+   "L3": 3,
+   "L4": 4,
+   "active": true,
+   "notes": "Free Re-Rolls after each Yacht roll (the Re-Roll button by Roll)",
+   "name": "Re-Rolls",
+   "format": "rerolls",
+   "tooltip label": "Yacht: Re-Rolls"
+  },
+  {
+   "card_id": "9_swords",
+   "game": "yacht",
+   "stat": "locks",
+   "L0": 0,
+   "L1": 1,
+   "L2": 2,
+   "L3": 3,
+   "L4": 4,
+   "active": true,
+   "notes": "Dice you may lock in the tray (click one); they stay put on a Re-Roll",
+   "name": "Dice Locks",
+   "format": "locks",
+   "tooltip label": "Yacht: Dice Locks"
   }
  ],
  "game_stats": [
@@ -2324,6 +2354,72 @@
    "stat": "split_hands",
    "value": 0,
    "notes": "Hands a split makes from a pair: the 2nd costs an ante, the rest are free (0 = locked; Queen of Swords)"
+  },
+  {
+   "game": "yacht",
+   "stat": "hand_pair",
+   "value": 1,
+   "notes": "Cardboard paid for Pair: two dice the same"
+  },
+  {
+   "game": "yacht",
+   "stat": "hand_two_pair",
+   "value": 2,
+   "notes": "Cardboard paid for Two Pair: two different pairs (a Full House counts)"
+  },
+  {
+   "game": "yacht",
+   "stat": "hand_three",
+   "value": 3,
+   "notes": "Cardboard paid for Three of a Kind (or more)"
+  },
+  {
+   "game": "yacht",
+   "stat": "hand_small_straight",
+   "value": 5,
+   "notes": "Cardboard paid for Small Straight: four in a row (1-2-3-4, 2-3-4-5, 3-4-5-6)"
+  },
+  {
+   "game": "yacht",
+   "stat": "hand_full_house",
+   "value": 8,
+   "notes": "Cardboard paid for Full House: three of a kind and a pair"
+  },
+  {
+   "game": "yacht",
+   "stat": "hand_large_straight",
+   "value": 12,
+   "notes": "Cardboard paid for Large Straight: five in a row (1-5 or 2-6)"
+  },
+  {
+   "game": "yacht",
+   "stat": "hand_four",
+   "value": 15,
+   "notes": "Cardboard paid for Four of a Kind (or more)"
+  },
+  {
+   "game": "yacht",
+   "stat": "hand_yacht",
+   "value": 50,
+   "notes": "Cardboard paid for Yacht: five of a kind"
+  },
+  {
+   "game": "yacht",
+   "stat": "rerolls",
+   "value": 0,
+   "notes": "Free Re-Rolls after the roll (9 of Hearts): re-roll every die that isn't locked"
+  },
+  {
+   "game": "yacht",
+   "stat": "locks",
+   "value": 0,
+   "notes": "Dice you may lock (9 of Swords): click a die in the tray; locked dice stay put on a Re-Roll"
+  },
+  {
+   "game": "yacht",
+   "stat": "returns_ante",
+   "value": 0,
+   "notes": "1 = scoring also gives the buy-in back. Game-wide rule: 0 (winnings only)"
   }
  ],
  "dialogue": [
@@ -2496,6 +2592,22 @@
    "unlocked_by": "q_pentacles",
    "status": "Built",
    "description": "On a hand's first two cards: raise the bet to x2 (x3, x4, x5 with more Queens of Pentacles) for exactly one more card."
+  },
+  {
+   "game": "yacht",
+   "id": "reroll",
+   "name": "Re-Roll",
+   "unlocked_by": "9_hearts",
+   "status": "Built",
+   "description": "Re-roll the dice that aren't locked, free (1 to 4 a round)."
+  },
+  {
+   "game": "yacht",
+   "id": "lock",
+   "name": "Lock Dice",
+   "unlocked_by": "9_swords",
+   "status": "Built",
+   "description": "Click dice in the tray to lock them in place for Re-Rolls (1 to 4)."
   }
  ],
  "wheel_slivers": [
