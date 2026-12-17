@@ -121,10 +121,15 @@ func _panel(e: Dictionary) -> Control:
 	mid.add_theme_constant_override("separation", 4)
 	h.add_child(mid)
 	var known := not e.is_empty()
-	mid.add_child(UiKit.label(str(Data.card(str(e.card)).get("name", e.card)) if known else "?", 24, Color.WHITE))
+	# name, setting and swatches all centred in the panel, between the arrows
+	var name_l := UiKit.label(str(Data.card(str(e.card)).get("name", e.card)) if known else "?", 24, Color.WHITE)
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mid.add_child(name_l)
 	var value := UiKit.label("" if known else "?", 20, UiKit.GOLD)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mid.add_child(value)
 	var swatches := HBoxContainer.new()
+	swatches.alignment = BoxContainer.ALIGNMENT_CENTER
 	swatches.add_theme_constant_override("separation", 8)
 	mid.add_child(swatches)
 	var right := _arrow(">", e, 1)
